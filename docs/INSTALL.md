@@ -110,11 +110,11 @@ The installer runs 7 steps and prints a ✓ after each one:
 This lets StoryReel ask Draw Things for pictures.
 
 1. In Draw Things, open the settings panel on the left and look for **API Server**. If there's a search box, type `API`.
-2. Switch the **API Server** on.
+2. Switch the **API Server** on. (Not "Server Offload": that's a different setting, for using *another* computer.)
 3. Set:
-   - **Protocol:** HTTP
+   - **Protocol:** **HTTP** (not gRPC)
    - **Port:** 7860
-   - **IP:** localhost only (`127.0.0.1`), if you're asked
+   - **IP:** **127.0.0.1 (localhost only)**
 4. Keep Draw Things open while you use StoryReel.
 
 > Menus move between Draw Things versions, so the exact place may differ from what's written here. Look in the app's settings for "API Server", "Server" or "HTTP". What matters is: API Server **on**, **HTTP**, port **7860**. Then `./check.sh` should show Draw Things ✅.
