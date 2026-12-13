@@ -51,7 +51,7 @@ When a job fails, its message appears in red in the right-hand panel. Find that 
 
 | Message | Fix |
 |---|---|
-| **Can't reach Draw Things** | Open Draw Things and switch on the **API Server** (HTTP, port 7860). See [INSTALL step 6](INSTALL.md#step-6--switch-on-draw-things-api-server-1-minute-once). |
+| **Can't reach Draw Things** | Open Draw Things → Settings → **All** tab → switch on **API Server** (HTTP, port 7860, 127.0.0.1). Setting the protocol and port isn't enough: the switch itself must be on. Still not working? Quit Draw Things (⌘Q) and reopen it. See [INSTALL step 6](INSTALL.md#step-6--switch-on-draw-things-api-server-1-minute-once). |
 | **Draw Things answered with no picture** | Pick a model in Draw Things and make one picture in the app itself to be sure it works. |
 | Pictures look wrong or have weird text | Describe the picture more clearly. Don't ask for words or signs. Try 🔁 **New picture**. |
 | Pictures take a very long time | Use a faster model in Draw Things (FLUX.1 schnell, or an SDXL "Lightning"/"Turbo" model). In ⚙ Settings, set Steps to 4 for those models. |

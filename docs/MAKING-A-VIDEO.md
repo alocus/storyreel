@@ -132,7 +132,7 @@ The file is also saved at `storyreel/projects/<your project>/final.mp4`.
 | Storyline | 30 s – 1 min |
 | Script (3-minute video) | 2–4 min |
 | Recording one scene | 5–40 s |
-| Painting one picture | 20 s – 2 min (depends on the Draw Things model) |
+| Painting one picture | about 80 s with FLUX.1 schnell on a 16 GB Mac (faster with SDXL Lightning/Turbo) |
 | Rendering one scene | 10–30 s |
 | Final stitch | 10–30 s |
 
