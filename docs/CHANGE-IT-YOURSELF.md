@@ -89,7 +89,7 @@ In `app/llm.py`, `SCENE_SECONDS = 20` sets how long the writer aims to make each
 Add a first scene automatically when the script is written: the video title as a big heading, with no narration. Hint: in `pipeline.py`, `do_script` builds the scene list; `store.new_scene(p, {...})` makes a scene; a scene with empty narration gets 3 seconds of silence.
 
 ### 6. Different camera moves
-In `scene_html.py`, the picture zooms and drifts sideways. Add a setting per scene, `"move": "zoom-in" | "zoom-out" | "pan-left" | "still"`, with a dropdown on the scene card (`static/app.js`, inside `renderScenes`), saved like the other fields (`store.SCENE_FIELDS`). Don't forget: add it to `render_key` in `pipeline.py`, so changing it re-renders the scene.
+In `scene_html.py`, the picture zooms and drifts sideways (`MOTIONS`), or, with ✏️ simple animation, is revealed and looked around in steps timed to the captions (`_animated_js`). Add a setting per scene, `"move": "zoom-in" | "zoom-out" | "pan-left" | "still"`, with a dropdown on the scene card (`static/app.js`, inside `renderScenes`), saved like the other fields (`store.SCENE_FIELDS`). Don't forget: add it to `render_key` in `pipeline.py`, so changing it re-renders the scene.
 
 ### 7. Subtitles file
 YouTube can show subtitles from an `.srt` file. Write one while building the final video: you know each scene's length (`voice.duration`) and each caption's timing (`scene_html.caption_times`). Add up the scene lengths to get each caption's start time in the final video.
@@ -97,8 +97,10 @@ YouTube can show subtitles from an `.srt` file. Write one while building the fin
 ### 8. A vertical version for phones
 Make a 1080×1920 version. `config.py` holds `WIDTH, HEIGHT`; `scene_html.py` places things for a wide screen. You'll need different positions for the heading and captions.
 
-### 9. Real animation
-Make characters actually move. Draw Things can run video models (like Wan) that turn a picture into a few seconds of motion. Its API takes the same request as a picture, plus settings like `num_frames`. Try it for one "hero" scene: get a short clip, then use it in `scene_html.py` with a `<video>` instead of the `<img>`. Warning: on a laptop each clip takes minutes, which is why StoryReel uses camera moves instead.
+### 9. Better AI video
+🎞 AI video already works for a scene (see [Styles](STYLES.md), Motion). Ideas to improve it: a longer clip for slow scenes, two clips joined, or a "moves like…" box on the scene card so the prompt says what should move instead of reusing the picture description.
+
+The code: `pictures.animate` (`app/pictures.py`) asks Draw Things for frames (`/sdapi/v1/img2img` with `num_frames`, the picture as `init_images`, the model from Settings) and joins them into `clip.mp4`; `do_animate` (`app/pipeline.py`) decides when; `scene_html.build(..., clip=True)` plays it. Clip length and size are `ANIMATE_FRAMES`, `ANIMATE_FPS`, `ANIMATE_WIDTH`, `ANIMATE_HEIGHT`. Longer or bigger clips take much longer and can run out of memory on a 16 GB Mac.
 
 ### 10. Your own idea
 What would make your videos better? A "read the whole script aloud" button? Chapters? Sound effects? A quiz at the end? Look at how a similar feature works, copy the pattern, and change it.

@@ -6,7 +6,7 @@ The same script can become a stick-figure explainer, a cartoon, a nature documen
 |---|---|---|---|
 | ✍️ **Tone** | 1 · Story | how the writing sounds | only new writing uses it |
 | 🎙 **Narrator** | 2 · Scenes, top | whose voice reads it | re-records every scene |
-| 🎬 **Video style** | 2 · Scenes, top | the pictures' look **plus** camera, captions and the change between scenes | see below |
+| 🎬 **Video style** | 2 · Scenes, top | the pictures' look **plus** motion, captions and the change between scenes | see below |
 | 🎨 **Look** | 2 · Scenes, top | only the pictures' look | repaints every picture (slow) |
 
 > **The golden rule of experimenting: try it on one scene first.** Pick a style, then click 🎨 **Paint** and 🎬 **Render scene** on scene 1 only. Like it? Then click ⚡ **Make everything**. That way you wait about one minute per try, not twenty.
@@ -17,7 +17,7 @@ The same script can become a stick-figure explainer, a cartoon, a nature documen
 
 Pick one from **Pick a video style**. It sets the picture look and the three movement settings together:
 
-| Video style | Pictures look like | Camera | Captions | Between scenes |
+| Video style | Pictures look like | Motion | Captions | Between scenes |
 |---|---|---|---|---|
 | **Stick figures** | black stick figures on white paper | still | marker (dark on white) | fade through white |
 | **Cartoon** | bright cartoon, thick outlines | lively zoom and pan | bold yellow, pops in | straight cut |
@@ -30,18 +30,34 @@ Pick one from **Pick a video style**. It sets the picture look and the three mov
 | **Retro game** | 16-bit pixel art | still | bold | cut |
 | **Clay animation** | clay figures on a tiny set | gentle | bold | fade |
 | **Chalk lesson** | chalk drawings on a chalkboard | still | classic | fade |
+| **Animated storybook** | warm storybook illustrations | simple animation | classic white | fade through black |
 
-Then fine-tune with the three menus next to it:
+Then fine-tune with the menus next to it:
 
-- **Camera.** *Gentle zoom* feels calm, like a documentary. *Lively zoom and pan* has more energy, good for cartoons. *Still* holds the picture, good for drawings you want people to read.
 - **Captions.** *Classic* is white text with a shadow. *Bold cartoon* is big, yellow and pops in. *Marker* is dark text on a white card, which reads well on light pictures. *Typewriter* looks like an old film. *No captions* is for when the pictures say it all (but remember many people watch with the sound off).
 - **Between scenes.** *Fade through black* is calm and serious. *Fade through white* is light and friendly, and good on white backgrounds. *Straight cut* is fast and punchy.
 
+### 🎞 Motion: how the pictures move
+
+Three choices, as three boxes under the video style. Pick one for the whole video; any scene can pick a different one on its own card (the **Motion:** row, under "Picture comes from").
+
+| Motion | What you see | Speed |
+|---|---|---|
+| 📷 **Camera moves** | The picture stays still and the camera glides over it, like a documentary. Pick *Gentle zoom* (calm), *Lively zoom and pan* (energetic) or *Still* (for drawings people should read). | fast |
+| ✏️ **Simple animation** | Drawn in code, like the Golden Lion videos: the picture opens like a page, the camera looks at a different part each time the narrator starts a new sentence, the heading's words come in one by one over a hand-drawn underline, and title cards get drawn shapes. | fast |
+| 🎞 **AI video** | A video model in Draw Things makes the picture itself move: wings flap, water flows. The clip (about 1.4 s) plays forwards then backwards, so it loops smoothly through the scene. | slow: about 20 minutes per scene on a 16 GB Mac |
+
+All three work with every look, narrator, caption and between-scenes choice.
+
+- **AI video needs a video model.** Download one in Draw Things, then choose it in **⚙ Settings → Video model**. Until then the AI video box is greyed out. On a 16 GB Mac, use **SkyReels v2 I2V 1.3B 540p**: "I2V" means it animates a picture. (Wan 2.2 5B can't start from your picture in Draw Things.)
+- **AI video needs a picture from the illustrator.** A scene with your own picture or a title card gets the simple animation instead.
+- **Use AI video for a few scenes**, not the whole video: each clip takes about 20 minutes on a 16 GB Mac (a 10-scene video would take over 3 hours). Watch the first clip: video models sometimes add things that aren't in the picture. If one does, switch that scene to simple animation, or paint a 🔁 new picture and let it try again. Set the video to camera moves or simple animation, then pick 🎞 AI video on one or two important scenes.
+
 **Switching to a very different style?** Click **✍️ Rewrite every picture description to fit this style**. Descriptions written for photos ("a close-up of the scientist's face") don't work as stick figures. The writer rewrites each one to suit the new style, and each scene's **↶ Undo** brings the old one back.
 
-Changing camera, captions or between-scenes only **re-renders** the scenes, which is fast (10–30 s each). The voices and pictures stay.
+Changing motion (except AI video), captions or between-scenes only **re-renders** the scenes, which is fast (10–30 s each). The voices and pictures stay.
 
-> **Can the characters actually move?** Not in StoryReel today. The pictures are still images, and the *camera* moves over them, the way documentaries show old photos. Real animation needs a video model. Draw Things has some (like Wan), but on a laptop one 5-second clip takes many minutes, too slow for a long video. It could be a great project for later: see [Change it yourself](CHANGE-IT-YOURSELF.md).
+> **Can the characters act out the story?** Not automatically. Simple animation is the same pattern for every scene, and AI video moves what's in the picture without knowing the story. Videos where the drawings act out the meaning (a lion turning to gold on a given word) need each scene's animation written by hand.
 
 ---
 

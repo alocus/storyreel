@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import doctor, jobs, llm, pipeline, scene_html, store, voice
+from . import doctor, jobs, llm, pictures, pipeline, scene_html, store, voice
 from .config import STATIC, save_settings, settings
 
 app = FastAPI(title="StoryReel")
@@ -68,6 +68,11 @@ def voice_understand(text: str = ""):
         return voice.understand(text)
     except Exception:
         return {"instruct": None, "unmatched": []}
+
+
+@app.get("/api/drawthings-models")
+def drawthings_models():
+    return pictures.installed_models()
 
 
 @app.get("/api/models")
@@ -132,6 +137,9 @@ def put_project(slug: str, body: dict):
                 for k in store.SCENE_FIELDS:
                     if k in incoming:
                         s[k] = str(incoming[k])
+                if incoming.get("motion") in ("",) + scene_html.SCENE_MOTIONS:
+                    s["motion"] = incoming["motion"]
+                    s.pop("animate", None)      # the older 🎞 Animate switch, now part of motion
                 if incoming.get("picture_mode") in ("ai", "upload", "none"):
                     if incoming["picture_mode"] != "upload" or s.get("upload_id"):
                         s["picture_mode"] = incoming["picture_mode"]

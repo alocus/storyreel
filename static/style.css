@@ -89,3 +89,16 @@ button.danger { color: var(--bad); }
   aside#jobs { position: static; height: auto; border-left: 0; border-top: 1px solid var(--line); }
   .scene { grid-template-columns: 1fr; }
 }
+
+/* Motion: three big choices, one line each */
+.moves { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.move { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px 14px; border: 2px solid var(--line);
+  border-radius: 12px; cursor: pointer; color: var(--mut); }
+.move.on { border-color: var(--ok); background: var(--card2); }
+.move.blocked { opacity: .6; cursor: default; }
+.movehead { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 15px; }
+.movehead input { width: auto; flex: 0 0 auto; margin: 0; }
+.speed { margin-left: auto; white-space: nowrap; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 20px; }
+.speed.fast { background: #16302a; color: var(--ok); } .speed.slow { background: #3a2e12; color: var(--warn); }
+.movedesc { font-size: 13px; line-height: 1.4; }
+.movesub select { width: auto; }

@@ -2,7 +2,8 @@
 
   voice    narration text  → scenes/<id>/voice.wav      (VoiceStudio), then a listen-back check
   picture  picture prompt  → scenes/<id>/picture.png    (Draw Things), unless you uploaded your own
-  render   voice + picture → scenes/<id>/scene.mp4      (HyperFrames)
+  animate  picture → scenes/<id>/clip.mp4              (Draw Things, a video model; only scenes whose motion is AI video)
+  render   voice + picture (or clip) → scenes/<id>/scene.mp4  (HyperFrames)
   final    every scene.mp4 → final.mp4                  (ffmpeg: join, add music, even out the volume)
 
 Each step remembers a fingerprint of what it used (scene["_done"]). A step whose fingerprint still
@@ -14,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 from . import llm, pictures, scene_html, store, voice
-from .config import GSAP, HYPERFRAMES, WIDTH, HEIGHT
+from .config import GSAP, HYPERFRAMES, WIDTH, HEIGHT, settings
 
 LAYOUT_VERSION = 2
 SILENT_SCENE = 3.0
@@ -39,6 +40,31 @@ def picture_key(p: dict, s: dict) -> str:
     return store.fingerprint("ai", s["picture"].strip(), p["style"].strip(), s.get("picture_seed", 1))
 
 
+def own_motion(s: dict) -> str:
+    """The scene's own Motion choice: "" (same as the video), "camera", "animated" or "ai".
+    (Older scenes marked with the 🎞 Animate switch count as "ai".)"""
+    m = s.get("motion") or ("ai" if s.get("animate") else "")
+    return m if m in scene_html.SCENE_MOTIONS else ""
+
+
+def scene_motion(p: dict, s: dict) -> str:
+    """How this scene actually moves: a camera move (gentle, lively, still), "animated" or "ai".
+    AI video needs a picture painted by the illustrator; an uploaded picture or a title card gets the simple
+    animation instead."""
+    m = scene_html.scene_motion(scene_html.video_settings(p)["motion"], own_motion(s))
+    if m == "ai" and s.get("picture_mode", "ai") != "ai":
+        return "animated"
+    return m
+
+
+def animates(p: dict, s: dict) -> bool:
+    return scene_motion(p, s) == "ai"
+
+
+def animate_key(p: dict, s: dict) -> str:
+    return store.fingerprint("animate", picture_key(p, s), s["picture"].strip(), settings()["video_model"].strip())
+
+
 def variant(s: dict) -> int:
     """Which way a scene's camera moves. Taken from its id, never its position, so adding, deleting or
     moving a scene leaves every other scene's render up to date (pinned by tests/test_pipeline.py)."""
@@ -46,9 +72,12 @@ def variant(s: dict) -> int:
 
 
 def render_key(p: dict, s: dict) -> str:
+    # extras only when used, so scenes with no motion of their own keep their old keys (no re-render for everyone)
+    own = [own_motion(s)] if own_motion(s) else []
+    clip = [animate_key(p, s)] if animates(p, s) else []
     return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
                              s["title"], s["onscreen"], variant(s),
-                             scene_html.video_settings(p))
+                             scene_html.video_settings(p), *own, *clip)
 
 
 def status(slug: str, p: dict) -> list:
@@ -62,6 +91,9 @@ def status(slug: str, p: dict) -> list:
             "voice": "ok" if done.get("voice") == voice_key(p, s) and (d / "voice.wav").exists() else "todo",
             "picture": ("none" if s.get("picture_mode") == "none" else
                         "ok" if done.get("picture") == picture_key(p, s) and (d / "picture.png").exists() else "todo"),
+            "motion": scene_motion(p, s),
+            "animate": ("" if not animates(p, s) else
+                        "ok" if done.get("animate") == animate_key(p, s) and (d / "clip.mp4").exists() else "todo"),
             "render": "ok" if done.get("render") == render_key(p, s) and (d / "scene.mp4").exists() else "todo",
             "check": s.get("_check"),
             "seconds": s.get("_seconds"),
@@ -126,6 +158,30 @@ def do_picture(slug: str, sid: str, job=None, force=False) -> None:
     _mark(slug, sid, "picture", key)
 
 
+def do_animate(slug: str, sid: str, job=None, force=False) -> None:
+    """Make the short moving clip for one scene from its picture (only if the scene is marked Animate)."""
+    p = store.load(slug)
+    s = store.find_scene(p, sid)
+    if not animates(p, s):
+        return
+    if not settings()["video_model"].strip():
+        raise pictures.PictureError("AI video needs a video model: pick one in ⚙ Settings → Video model.")
+    key = animate_key(p, s)
+    d = store.scene_dir(slug, sid)
+    if not force and s.get("_done", {}).get("animate") == key and (d / "clip.mp4").exists():
+        return
+    if s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists():
+        do_picture(slug, sid, job)
+        p = store.load(slug)
+        s = store.find_scene(p, sid)
+    log(job, f"🎞 animating {sid}: {s['title']} (this takes minutes)")
+    llm.unload()
+    voice.release()
+    pictures.animate(d / "picture.png", pictures.motion_prompt(s["picture"].strip() or s["title"], p["style"]),
+                     s.get("picture_seed", 1), d / "clip.mp4")
+    _mark(slug, sid, "animate", key)
+
+
 def do_render(slug: str, sid: str, job=None, force=False) -> None:
     p = store.load(slug)
     s = store.find_scene(p, sid)
@@ -138,6 +194,8 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
     if s.get("picture_mode", "ai") == "ai" and (
             s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists()):
         do_picture(slug, sid, job)
+    if animates(p, s):
+        do_animate(slug, sid, job)
     p = store.load(slug)
     s = store.find_scene(p, sid)
     log(job, f"🎬 rendering {sid}: {s['title']}")
@@ -147,11 +205,15 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
     shutil.copy(d / "voice.wav", build / "assets" / "voice.wav")
     shutil.copy(GSAP, build / "assets" / "gsap.min.js")
     has_picture = s.get("picture_mode") != "none" and (d / "picture.png").exists()
-    if has_picture:
+    has_clip = animates(p, s) and (d / "clip.mp4").exists()
+    motion = scene_motion(p, s) if has_clip or scene_motion(p, s) != "ai" else "animated"
+    if has_clip:
+        shutil.copy(d / "clip.mp4", build / "assets" / "clip.mp4")
+    elif has_picture:
         shutil.copy(d / "picture.png", build / "assets" / "picture.png")
     seconds = voice.duration(d / "voice.wav")
     page = scene_html.build(s, variant(s), seconds, has_picture, bool(s["narration"].strip()),
-                           scene_html.video_settings(p))
+                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip)
     (build / "index.html").write_text(page, encoding="utf-8")
     (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
     (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))
@@ -306,6 +368,8 @@ def do_make_all(slug: str, job=None) -> None:
     voice.release()
     for s in store.load(slug)["scenes"]:
         do_picture(slug, s["id"], job)
+    for s in store.load(slug)["scenes"]:
+        do_animate(slug, s["id"], job)   # only scenes that move by AI video; does nothing for the rest
     for s in store.load(slug)["scenes"]:
         do_render(slug, s["id"], job)
     do_final(slug, job)

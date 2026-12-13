@@ -17,6 +17,7 @@ KINDS = {
     "edit_scene": lambda j: pipeline.do_edit_scene(j["project"], j["scene"], j["instruction"], j),
     "voice": lambda j: pipeline.do_voice(j["project"], j["scene"], j, force=True),
     "picture": lambda j: pipeline.do_picture(j["project"], j["scene"], j, force=True),
+    "animate": lambda j: pipeline.do_animate(j["project"], j["scene"], j, force=True),
     "render": lambda j: pipeline.do_render(j["project"], j["scene"], j, force=True),
     "final": lambda j: pipeline.do_final(j["project"], j),
     "make_all": lambda j: pipeline.do_make_all(j["project"], j),
@@ -26,7 +27,7 @@ KINDS = {
 
 LABELS = {
     "storyline": "Write the storyline", "script": "Write the script", "edit_scene": "Change a scene",
-    "voice": "Record voice", "picture": "Paint picture", "render": "Render scene",
+    "voice": "Record voice", "picture": "Paint picture", "animate": "Animate picture", "render": "Render scene",
     "final": "Build final video", "make_all": "Make everything", "try_voice": "Try the voice", "restyle_pictures": "Rewrite pictures for the style",
 }
 

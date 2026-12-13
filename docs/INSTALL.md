@@ -189,3 +189,28 @@ Then in StoryReel, open **⚙ Settings**, choose `llama3.2` as the model, and cl
 ## Want better writing? (16 GB or more)
 
 Try a different model, for example `ollama pull gemma3:12b` or `ollama pull qwen3:14b`, then pick it in **⚙ Settings**. Bigger models write better but are slower and use more memory.
+
+## Optional: AI video (pictures that really move)
+
+StoryReel's **🎞 AI video** motion needs a video model that can start from a picture. On a 16 GB Mac:
+
+1. In Draw Things, open the model list, search **SkyReels**, and download **SkyReels v2 I2V 1.3B 540p** (about 3 GB, plus two helper files Draw Things fetches with it).
+2. In StoryReel, open **⚙ Settings** and choose it as the **Video model**. Choose your picture model (for example `flux_1_schnell_q8p.ckpt`) as the **Picture model**, so StoryReel asks for the right model for each step, whatever is selected in Draw Things.
+
+Each clip takes about 20 minutes, so use AI video for one or two important scenes (see [Styles](STYLES.md), Motion). Wan 2.2 5B does **not** work for this: in Draw Things it can't start from your picture.
+
+## Updating to a new version
+
+Your videos and settings live only on your Mac, in the `projects` folder and in `settings.json`. A new download doesn't have them, so don't simply replace the folder.
+
+**If you downloaded a ZIP:**
+
+1. Download the new ZIP (Step 2) and unpack it. Don't move it over the old folder yet.
+2. Copy the **`projects`** folder and **`settings.json`** from your old `storyreel` folder into the new one. (Replace the new, empty `projects` folder.)
+3. Rename the old folder to `storyreel-old` and put the new one where it was, named `storyreel`.
+4. In Terminal, run the installer again: `cd ~/Documents/storyreel && ./install.sh` (a few minutes; it reuses what's already installed on your Mac).
+5. Start StoryReel (`./start.sh`), and in the browser press **Cmd + Shift + R** once so the page loads the new version.
+
+When everything works, you can delete `storyreel-old`.
+
+**If you used `git clone`:** in the `storyreel` folder run `git pull`, then `./install.sh`, then `./start.sh`. Your projects and settings stay where they are.
