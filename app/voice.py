@@ -1,0 +1,87 @@
+"""The narrator: VoiceStudio, running on this Mac, turns each scene's narration into speech.
+
+After recording, the same app's speech-to-text listens back to the take. If what it hears is too far
+from the script, the scene is flagged so you can re-record it (a new seed) or reword the line.
+"""
+import difflib
+import re
+import wave
+from pathlib import Path
+
+import requests
+
+from .config import settings
+
+CHECK_THRESHOLD = 0.85
+
+
+class VoiceError(RuntimeError):
+    pass
+
+
+def _url(path: str) -> str:
+    return settings()["voicestudio_url"].rstrip("/") + path
+
+
+def spoken(text: str) -> str:
+    """The text sent to the voice model. A semicolon becomes a comma: the model stops reading at a
+    semicolon and drops the rest of the line (pinned by tests/test_voice.py)."""
+    return text.replace(";", ",").replace("；", "，")
+
+
+def voice_settings(p: dict) -> dict:
+    v = p.get("voice", {})
+    return {"profile_id": v.get("profile_id", ""), "describe": v.get("describe", ""),
+            "seed": int(v.get("seed", 3)), "speed": float(v.get("speed", 1.0)), "language": p.get("language", "en")}
+
+
+def speak(text: str, v: dict, out: Path, seed: int | None = None) -> float:
+    form = {"text": spoken(text), "language": v["language"], "seed": str(seed if seed is not None else v["seed"]),
+            "speed": str(v["speed"]), "num_step": "32"}
+    if v["profile_id"]:
+        form["profile_id"] = v["profile_id"]
+    elif v["describe"]:
+        form["instruct"] = v["describe"]
+    try:
+        r = requests.post(_url("/generate"), files={k: (None, val) for k, val in form.items()}, timeout=900)
+    except requests.ConnectionError:
+        raise VoiceError("Can't reach VoiceStudio. Is the VoiceStudio app open? (see docs/TROUBLESHOOTING.md)")
+    if r.status_code != 200 or not r.content.startswith(b"RIFF"):
+        raise VoiceError(f"VoiceStudio couldn't record this line ({r.status_code}): {r.text[:200]}")
+    out.write_bytes(r.content)
+    return duration(out)
+
+
+def duration(path: Path) -> float:
+    with wave.open(str(path)) as w:
+        return w.getnframes() / w.getframerate()
+
+
+def write_silence(path: Path, seconds: float, rate: int = 24000) -> None:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(b"\x00\x00" * int(seconds * rate))
+
+
+def normalize(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text.lower())
+
+
+def similarity(script: str, heard: str) -> float:
+    return difflib.SequenceMatcher(None, normalize(script), normalize(heard)).ratio()
+
+
+def listen(path: Path, language: str) -> str:
+    with open(path, "rb") as f:
+        r = requests.post(_url("/v1/audio/transcriptions"), files={"file": (path.name, f, "audio/wav")},
+                          data={"model": "whisper-1", "language": language}, timeout=300)
+    r.raise_for_status()
+    return r.json().get("text", "").strip()
+
+
+def profiles() -> list:
+    r = requests.get(_url("/profiles"), timeout=5)
+    r.raise_for_status()
+    return [{"id": p["id"], "name": p.get("name", p["id"]), "language": p.get("language", "")} for p in r.json()]

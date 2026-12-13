@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StoryReel</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🎬 StoryReel</h1>
+  <select id="projectPick" title="Your projects"></select>
+  <nav id="tabs">
+    <a data-tab="story">1 · Story</a>
+    <a data-tab="scenes">2 · Scenes</a>
+    <a data-tab="video">3 · Video</a>
+    <a data-tab="settings">⚙ Settings</a>
+  </nav>
+  <div id="health" title="Is every app running? Click for details"></div>
+</header>
+
+<div id="layout">
+  <main>
+    <section id="tab-home" class="tab">
+      <h2>Make a narrated video, start to finish, on your own Mac</h2>
+      <p class="mut">You bring the idea. A writing helper drafts the story, a narrator reads it, an illustrator paints each scene,
+        and the studio stitches it all into one video. You can change anything along the way.</p>
+      <div class="card">
+        <h3>New video</h3>
+        <label>Title<input id="newTitle" placeholder="e.g. How bees talk to each other"></label>
+        <label>Your idea: what is the video about? What should people learn or feel?
+          <textarea id="newIdea" rows="4" placeholder="e.g. A video for our biology class about the waggle dance: how a honeybee tells her sisters where the flowers are, and how scientists figured it out."></textarea></label>
+        <div class="row">
+          <label>Who will watch it?<input id="newAudience" value="high-school students"></label>
+          <label>How long? (minutes)<input id="newMinutes" type="number" min="1" max="30" step="0.5" value="3"></label>
+          <label>Language<select id="newLanguage">
+            <option value="en">English</option><option value="zh">中文 Chinese</option><option value="es">Español</option>
+            <option value="fr">Français</option><option value="de">Deutsch</option><option value="ja">日本語</option><option value="ko">한국어</option>
+          </select></label>
+        </div>
+        <button id="createBtn" class="primary">Create project →</button>
+      </div>
+      <h3>Your projects</h3>
+      <div id="projectList"></div>
+    </section>
+
+    <section id="tab-story" class="tab"></section>
+    <section id="tab-scenes" class="tab"></section>
+    <section id="tab-video" class="tab"></section>
+    <section id="tab-settings" class="tab"></section>
+  </main>
+
+  <aside id="jobs">
+    <h3>What the studio is doing</h3>
+    <div id="jobList"><p class="mut">Nothing yet. Jobs you start show up here, one at a time.</p></div>
+  </aside>
+</div>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

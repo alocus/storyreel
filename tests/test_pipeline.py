@@ -1,0 +1,54 @@
+from app import pipeline, store
+
+
+def make(projects):
+    slug = store.create("Test", "an idea", "teens", 2, "en")
+
+    def fn(p):
+        p["scenes"] = [store.new_scene(p, {"title": "A", "narration": "Hello there.", "picture": "a cat", "onscreen": ""}),
+                       store.new_scene(p, {"title": "B", "narration": "Bye now.", "picture": "a dog", "onscreen": ""})]
+    store.update(slug, fn)
+    return slug
+
+
+def test_new_project_starts_with_nothing_done(projects):
+    slug = make(projects)
+    st = pipeline.status(slug, store.load(slug))
+    assert [s["voice"] for s in st] == ["todo", "todo"]
+    assert [s["render"] for s in st] == ["todo", "todo"]
+
+
+def test_changing_words_makes_only_that_scene_out_of_date(projects):
+    slug = make(projects)
+    p = store.load(slug)
+    for i, s in enumerate(p["scenes"]):
+        d = store.scene_dir(slug, s["id"])
+        for f in ("voice.wav", "picture.png", "scene.mp4"):
+            (d / f).write_bytes(b"x")
+        s["_done"] = {"voice": pipeline.voice_key(p, s), "picture": pipeline.picture_key(p, s),
+                      "render": pipeline.render_key(p, s, i)}
+    store.save(slug, p)
+    assert {x["voice"] for x in pipeline.status(slug, p)} == {"ok"}
+
+    p["scenes"][0]["narration"] = "Hello again."
+    st = pipeline.status(slug, p)
+    assert (st[0]["voice"], st[0]["picture"], st[0]["render"]) == ("todo", "ok", "todo")
+    assert (st[1]["voice"], st[1]["render"]) == ("ok", "ok")
+
+
+def test_changing_the_style_redoes_every_picture(projects):
+    slug = make(projects)
+    p = store.load(slug)
+    before = [pipeline.picture_key(p, s) for s in p["scenes"]]
+    p["style"] = "pencil sketch"
+    assert all(a != pipeline.picture_key(p, s) for a, s in zip(before, p["scenes"]))
+
+
+def test_scene_ids_are_never_reused(projects):
+    slug = make(projects)
+
+    def fn(p):
+        p["scenes"].pop()
+        p["scenes"].append(store.new_scene(p, {}))
+    store.update(slug, fn)
+    assert [s["id"] for s in store.load(slug)["scenes"]] == ["s001", "s003"]

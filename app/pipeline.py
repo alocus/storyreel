@@ -1,0 +1,269 @@
+"""The steps that make a video, one scene at a time, then the whole thing.
+
+  voice    narration text  → scenes/<id>/voice.wav      (VoiceStudio), then a listen-back check
+  picture  picture prompt  → scenes/<id>/picture.png    (Draw Things), unless you uploaded your own
+  render   voice + picture → scenes/<id>/scene.mp4      (HyperFrames)
+  final    every scene.mp4 → final.mp4                  (ffmpeg: join, add music, even out the volume)
+
+Each step remembers a fingerprint of what it used (scene["_done"]). A step whose fingerprint still
+matches is skipped, so changing one scene's words redoes only that scene's voice and render.
+"""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+from . import llm, pictures, scene_html, store, voice
+from .config import GSAP, HYPERFRAMES, WIDTH, HEIGHT
+
+LAYOUT_VERSION = 2
+SILENT_SCENE = 3.0
+
+
+def log(job, msg):
+    if job is not None:
+        job["log"].append(msg)
+
+
+# ---------- fingerprints: what each step depends on ----------
+
+def voice_key(p: dict, s: dict) -> str:
+    return store.fingerprint("voice", s["narration"].strip(), voice.voice_settings(p), s.get("voice_seed"))
+
+
+def picture_key(p: dict, s: dict) -> str:
+    if s.get("picture_mode") == "upload":
+        return store.fingerprint("upload", s.get("upload_id"))
+    if s.get("picture_mode") == "none":
+        return store.fingerprint("none")
+    return store.fingerprint("ai", s["picture"].strip(), p["style"].strip(), s.get("picture_seed", 1))
+
+
+def render_key(p: dict, s: dict, index: int) -> str:
+    return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
+                             s["title"], s["onscreen"], index % 4)
+
+
+def status(slug: str, p: dict) -> list:
+    """For each scene: is each step done and still up to date?"""
+    out = []
+    for i, s in enumerate(p["scenes"]):
+        d = store.project_dir(slug) / "scenes" / s["id"]
+        done = s.get("_done", {})
+        out.append({
+            "id": s["id"],
+            "voice": "ok" if done.get("voice") == voice_key(p, s) and (d / "voice.wav").exists() else "todo",
+            "picture": ("none" if s.get("picture_mode") == "none" else
+                        "ok" if done.get("picture") == picture_key(p, s) and (d / "picture.png").exists() else "todo"),
+            "render": "ok" if done.get("render") == render_key(p, s, i) and (d / "scene.mp4").exists() else "todo",
+            "check": s.get("_check"),
+            "seconds": s.get("_seconds"),
+        })
+    return out
+
+
+def _mark(slug: str, sid: str, step: str, key: str, **extra) -> None:
+    def fn(p):
+        s = store.find_scene(p, sid)
+        s.setdefault("_done", {})[step] = key
+        s.update(extra)
+    store.update(slug, fn)
+
+
+# ---------- the steps ----------
+
+def do_voice(slug: str, sid: str, job=None, force=False) -> None:
+    p = store.load(slug)
+    s = store.find_scene(p, sid)
+    key = voice_key(p, s)
+    d = store.scene_dir(slug, sid)
+    if not force and s.get("_done", {}).get("voice") == key and (d / "voice.wav").exists():
+        return
+    v = voice.voice_settings(p)
+    text = s["narration"].strip()
+    if not text:
+        voice.write_silence(d / "voice.wav", SILENT_SCENE)
+        _mark(slug, sid, "voice", key, _seconds=SILENT_SCENE, _check=None)
+        return
+    log(job, f"🎙  recording {sid}: {s['title']}")
+    seconds = voice.speak(text, v, d / "voice.wav", seed=s.get("voice_seed"))
+    check = None
+    try:
+        heard = voice.listen(d / "voice.wav", v["language"])
+        score = round(voice.similarity(text, heard), 2)
+        check = {"ok": score >= voice.CHECK_THRESHOLD, "score": score, "heard": heard}
+        if not check["ok"]:
+            log(job, f"   ⚠ {sid} may be misread ({score}): heard “{heard}”")
+    except Exception as e:  # the listen-back check is a helper; a failure never loses the recording
+        log(job, f"   (couldn't check {sid}: {e})")
+    _mark(slug, sid, "voice", key, _seconds=round(seconds, 3), _check=check)
+
+
+def do_picture(slug: str, sid: str, job=None, force=False) -> None:
+    p = store.load(slug)
+    s = store.find_scene(p, sid)
+    if s.get("picture_mode") in ("upload", "none"):
+        _mark(slug, sid, "picture", picture_key(p, s))
+        return
+    key = picture_key(p, s)
+    d = store.scene_dir(slug, sid)
+    if not force and s.get("_done", {}).get("picture") == key and (d / "picture.png").exists():
+        return
+    if not s["picture"].strip():
+        raise pictures.PictureError(f"Scene {sid} has no picture description. Write one, upload a picture, "
+                                    "or choose 'no picture'.")
+    log(job, f"🎨 painting {sid}: {s['title']}")
+    pictures.draw(s["picture"], p["style"], s.get("picture_seed", 1), d / "picture.png")
+    _mark(slug, sid, "picture", key)
+
+
+def do_render(slug: str, sid: str, job=None, force=False) -> None:
+    p = store.load(slug)
+    index = next(i for i, x in enumerate(p["scenes"]) if x["id"] == sid)
+    s = p["scenes"][index]
+    d = store.scene_dir(slug, sid)
+    key = render_key(p, s, index)
+    if not force and s.get("_done", {}).get("render") == key and (d / "scene.mp4").exists():
+        return
+    if s.get("_done", {}).get("voice") != voice_key(p, s) or not (d / "voice.wav").exists():
+        do_voice(slug, sid, job)
+    if s.get("picture_mode", "ai") == "ai" and (
+            s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists()):
+        do_picture(slug, sid, job)
+    p = store.load(slug)
+    s = p["scenes"][index]
+    log(job, f"🎬 rendering {sid}: {s['title']}")
+    build = d / "build"
+    shutil.rmtree(build, ignore_errors=True)
+    (build / "assets").mkdir(parents=True)
+    shutil.copy(d / "voice.wav", build / "assets" / "voice.wav")
+    shutil.copy(GSAP, build / "assets" / "gsap.min.js")
+    has_picture = s.get("picture_mode") != "none" and (d / "picture.png").exists()
+    if has_picture:
+        shutil.copy(d / "picture.png", build / "assets" / "picture.png")
+    seconds = voice.duration(d / "voice.wav")
+    page = scene_html.build(s, index, seconds, has_picture, bool(s["narration"].strip()))
+    (build / "index.html").write_text(page, encoding="utf-8")
+    (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
+    (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))
+    run([str(HYPERFRAMES), "render", str(build), "-o", str(d / "scene.mp4"), "--crf", "20", "--quiet"], job)
+    run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(min(1.5, seconds / 2 + 0.5)), "-i", str(d / "scene.mp4"),
+         "-frames:v", "1", "-vf", "scale=480:-1", str(d / "poster.jpg")], job)
+    _mark(slug, sid, "render", key)
+
+
+def do_final(slug: str, job=None) -> None:
+    p = store.load(slug)
+    if not p["scenes"]:
+        raise ValueError("This project has no scenes yet.")
+    for s in p["scenes"]:
+        do_render(slug, s["id"], job)
+    p = store.load(slug)
+    root = store.project_dir(slug)
+    listing = root / "concat.txt"
+    listing.write_text("".join(f"file '{root / 'scenes' / s['id'] / 'scene.mp4'}'\n" for s in p["scenes"]))
+    joined = root / "joined.mp4"
+    log(job, "🧵 stitching the scenes together")
+    run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
+         "-c", "copy", str(joined)], job)
+    music = next(iter(sorted(root.glob("music.*"))), None)
+    final = root / "final.mp4"
+    log(job, "🔊 adding music and evening out the volume" if music else "🔊 evening out the volume")
+    if music:
+        vol = float(p.get("music_volume", 0.12))
+        run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(joined), "-stream_loop", "-1", "-i", str(music),
+             "-filter_complex",
+             f"[1:a]volume={vol},afade=t=in:d=2[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0,"
+             f"loudnorm=I=-16:TP=-1.5:LRA=11[a]",
+             "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+             "-movflags", "+faststart", str(final)], job)
+    else:
+        run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(joined), "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final)], job)
+    joined.unlink(missing_ok=True)
+    listing.unlink(missing_ok=True)
+    log(job, f"✅ done: {final.name} ({probe_seconds(final):.0f} seconds)")
+
+
+def probe_seconds(path: Path) -> float:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def run(argv: list, job=None) -> None:
+    r = subprocess.run(argv, capture_output=True, text=True)
+    if r.returncode:
+        tail = (r.stderr or r.stdout).strip().splitlines()[-12:]
+        raise RuntimeError(f"{Path(argv[0]).name} failed:\n" + "\n".join(tail))
+
+
+# ---------- writing steps (the language model) ----------
+
+def do_storyline(slug: str, job=None, instruction: str = "") -> None:
+    p = store.load(slug)
+    log(job, "✍️  asking the writing helper for a storyline…" if not instruction else f"✍️  changing the storyline: {instruction}")
+    out = llm.edit_storyline(p, instruction) if instruction else llm.write_storyline(p)
+
+    def fn(p):
+        p["title"] = out["title"] or p["title"]
+        p["storyline"] = {"logline": out["logline"], "beats": out["beats"]}
+    store.update(slug, fn)
+    log(job, f"   {len(out['beats'])} parts: " + " · ".join(b["title"] for b in out["beats"]))
+
+
+def do_script(slug: str, job=None) -> None:
+    p = store.load(slug)
+    beats = p["storyline"]["beats"]
+    if not beats:
+        raise ValueError("Write the storyline first (step 1).")
+    written = []
+    for i, b in enumerate(beats):
+        log(job, f"✍️  writing part {i + 1} of {len(beats)}: {b['title']}")
+        written.append(llm.write_scenes_for_beat(p, i))
+
+    def fn(p):
+        p["scenes"] = []
+        for i, scenes in enumerate(written):
+            for j, fields in enumerate(scenes):
+                sc = store.new_scene(p, fields)
+                sc["part"] = i
+                p["scenes"].append(sc)
+    store.update(slug, fn)
+    shutil.rmtree(store.project_dir(slug) / "scenes", ignore_errors=True)
+    log(job, f"   {sum(len(s) for s in written)} scenes written")
+
+
+def do_edit_scene(slug: str, sid: str, instruction: str, job=None) -> None:
+    p = store.load(slug)
+    idx = next(i for i, x in enumerate(p["scenes"]) if x["id"] == sid)
+    s = p["scenes"][idx]
+    before = p["scenes"][idx - 1]["narration"] if idx > 0 else ""
+    after = p["scenes"][idx + 1]["narration"] if idx + 1 < len(p["scenes"]) else ""
+    log(job, f"✍️  changing {sid}: {instruction}")
+    out = llm.edit_scene(p, s, before, after, instruction)
+
+    def fn(p):
+        sc = store.find_scene(p, sid)
+        sc["_undo"] = {k: sc[k] for k in store.SCENE_FIELDS}
+        sc.update(out)
+    store.update(slug, fn)
+    changed = [k for k in store.SCENE_FIELDS if out.get(k, "") != s.get(k, "")]
+    log(job, "   changed: " + (", ".join(changed) if changed else "nothing"))
+
+
+def do_make_all(slug: str, job=None) -> None:
+    """Every scene's voice, then every picture, then every render, then the final video.
+    Grouped by step so each app loads its model once, and the writing model is unloaded first."""
+    llm.unload()
+    p = store.load(slug)
+    for s in p["scenes"]:
+        do_voice(slug, s["id"], job)
+    for s in store.load(slug)["scenes"]:
+        do_picture(slug, s["id"], job)
+    for s in store.load(slug)["scenes"]:
+        do_render(slug, s["id"], job)
+    do_final(slug, job)

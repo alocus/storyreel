@@ -1,0 +1,9 @@
+{
+  "name": "storyreel",
+  "private": true,
+  "description": "Renders StoryReel scenes with HyperFrames",
+  "dependencies": {
+    "gsap": "3.15.1",
+    "hyperframes": "0.10.41"
+  }
+}
