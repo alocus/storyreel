@@ -38,11 +38,11 @@ A window with a blinking cursor opens. That's where you'll paste the commands be
 
 ## Step 2 · Get the StoryReel folder (2 minutes)
 
-The StoryReel repository is **private**, so the owner has to add your GitHub account first. Ask them, then pick **one** of these ways:
+Pick **one** of these ways. You don't need a GitHub account for either.
 
 **Way A: download a ZIP (easiest)**
 
-1. Sign in at github.com and open the StoryReel page.
+1. Open **https://github.com/alocus/storyreel** in your browser.
 2. Click the green **Code** button → **Download ZIP**.
 3. Open your **Downloads** folder and double-click the ZIP to unpack it.
 4. Rename the folder from `storyreel-main` to `storyreel` and move it into **Documents**.
@@ -54,7 +54,7 @@ cd ~/Documents
 git clone https://github.com/alocus/storyreel.git
 ```
 
-If the Mac asks to install "command line developer tools", click **Install**, wait, then run the command again. For a private repo, git needs a GitHub *token* instead of your password; if that's confusing, use Way A.
+If the Mac asks to install "command line developer tools", click **Install**, wait, then run the command again.
 
 ---
 

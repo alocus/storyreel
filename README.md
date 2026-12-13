@@ -57,7 +57,7 @@ Want the full explanation, good enough to present in class? Read **[How it works
 
 ## Install (about 30 minutes, mostly waiting for downloads)
 
-1. **Get the folder.** This repo is private, so ask the owner to add your GitHub account. Then on the GitHub page click **Code → Download ZIP**, unzip it, rename the folder to `storyreel` and move it into **Documents**.
+1. **Get the folder.** On this GitHub page click the green **Code** button → **Download ZIP**. Unzip it, rename the folder from `storyreel-main` to `storyreel` and move it into **Documents**. (No GitHub account needed.)
 2. **Run the installer.** Open the **Terminal** app (press ⌘-Space, type `Terminal`, press Return) and paste:
 
    ```bash
