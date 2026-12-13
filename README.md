@@ -87,6 +87,7 @@ Follow **[Making a video](docs/MAKING-A-VIDEO.md)**. It's a walkthrough of a 3-m
 |---|---|
 | [INSTALL](docs/INSTALL.md) | setting up a Mac for the first time |
 | [MAKING A VIDEO](docs/MAKING-A-VIDEO.md) | making your first video |
+| [STYLES](docs/STYLES.md) | you want stick figures, cartoons, an old-film look, a different narrator or tone |
 | [HOW IT WORKS](docs/HOW-IT-WORKS.md) | you want to understand it, or explain it to your class |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | something isn't working |
 | [CHANGE IT YOURSELF](docs/CHANGE-IT-YOURSELF.md) | you want to change the code and build your own features |

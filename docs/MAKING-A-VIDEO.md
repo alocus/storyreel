@@ -71,15 +71,13 @@ Type into **✍️ Change this scene with words** and click **Change**:
 
 Didn't like the result? **↶ Undo** brings the scene back.
 
-### Choose the voice and the look (top of the page)
+### Choose the narrator and the style (top of the page)
 
-- **Narrator voice**: pick a saved voice from VoiceStudio, or **describe** one, e.g. `male, middle-aged, low pitch, british accent`.
-- **Speed**: 1 is normal; 0.9 is a bit slower and calmer.
-- **Picture style** is added to every picture prompt, so the whole video looks like one piece. Try:
-  - `storybook illustration, soft warm light, rich colors`
-  - `paper cut-out collage, bold shapes, textured paper`
-  - `realistic nature documentary photograph, shallow depth of field`
-  - `pixel art, 16-bit video game`
+- **🎙 The narrator**: pick a saved voice, pick a ready-made narrator, or describe one, e.g. `male, middle-aged, low pitch, british accent`. Click **▶ Hear this voice** to try it.
+- **🎬 Video style**: one click sets the whole feel, e.g. **Stick figures**, **Cartoon**, **Classic documentary**, **Old classic**. Then adjust the camera, captions and change between scenes.
+- **🎨 The look of the pictures**: the words added to every picture, so the whole video looks like one piece.
+
+**[The Styles guide](STYLES.md)** explains every choice, how to write your own look, and which words the narrator understands. Try a new style on one scene before painting them all.
 
 ### Make the pieces
 

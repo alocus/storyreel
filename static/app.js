@@ -5,6 +5,68 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+// Starting points for the three "style" choices. Pick one, then change the words to make it yours.
+const LOOKS = [
+  ["Stick figures", "simple black stick figure drawing on plain white paper, hand-drawn marker doodle, minimal, lots of white space"],
+  ["Cartoon", "bright cartoon illustration, thick clean outlines, simple rounded shapes, cheerful saturated colors"],
+  ["Classic painting", "classic oil painting, old master style, rich brushwork, dramatic warm light, museum quality"],
+  ["Whiteboard sketch", "hand-drawn marker sketch on a whiteboard, simple diagrams and arrows, black and blue ink"],
+  ["Storybook", "storybook illustration, soft warm light, rich colors, detailed, cinematic composition"],
+  ["Watercolor", "loose watercolor painting, soft edges, visible paper texture, pastel colors, gentle light"],
+  ["Paper cut-out", "layered paper cut-out collage, bold simple shapes, textured craft paper, soft shadows"],
+  ["Nature documentary", "realistic nature documentary photograph, natural light, shallow depth of field, sharp detail"],
+  ["Comic book", "comic book panel, bold ink outlines, flat bright colors, halftone shading, dynamic angle"],
+  ["Anime", "anime style illustration, clean line art, vibrant colors, soft cel shading, detailed background"],
+  ["Pixel art", "16-bit pixel art, retro video game style, limited color palette, crisp pixels"],
+  ["Clay animation", "claymation style, cute clay figures, handmade texture, soft studio lighting, miniature set"],
+  ["Old engraving", "antique engraving, sepia ink on aged parchment, fine cross-hatching, museum print"],
+  ["Sci-fi", "cinematic science-fiction concept art, glowing lights, deep blues and purples, epic scale"],
+  ["Chalkboard", "white chalk drawing on a dark green chalkboard, simple hand-drawn shapes, classroom feel"],
+];
+// A video style sets the look of the pictures AND how the video moves: camera, captions, and the change between scenes.
+const VIDEO_STYLES = [
+  ["Stick figures", "Stick figures", { motion: "still", captions: "marker", transition: "dip-white" }],
+  ["Cartoon", "Cartoon", { motion: "lively", captions: "bold", transition: "cut" }],
+  ["Classic documentary", "Nature documentary", { motion: "gentle", captions: "classic", transition: "fade" }],
+  ["Old classic", "Classic painting", { motion: "gentle", captions: "typewriter", transition: "fade" }],
+  ["Whiteboard explainer", "Whiteboard sketch", { motion: "gentle", captions: "marker", transition: "dip-white" }],
+  ["Storybook", "Storybook", { motion: "gentle", captions: "classic", transition: "fade" }],
+  ["Anime", "Anime", { motion: "lively", captions: "bold", transition: "cut" }],
+  ["Comic book", "Comic book", { motion: "lively", captions: "bold", transition: "cut" }],
+  ["Retro game", "Pixel art", { motion: "still", captions: "bold", transition: "cut" }],
+  ["Clay animation", "Clay animation", { motion: "gentle", captions: "bold", transition: "fade" }],
+  ["Chalk lesson", "Chalkboard", { motion: "still", captions: "classic", transition: "fade" }],
+];
+const MOTION_NAMES = { gentle: "Gentle zoom", lively: "Lively zoom and pan", still: "Still (no movement)" };
+const CAPTION_NAMES = { classic: "Classic (white)", bold: "Bold cartoon (yellow, pops in)", marker: "Marker (dark on white)", typewriter: "Typewriter (old film)", none: "No captions" };
+const TRANSITION_NAMES = { fade: "Fade through black", "dip-white": "Fade through white", cut: "Straight cut" };
+const choice = (id, names, current) => `<select id="${id}">` +
+  Object.entries(names).map(([k, n]) => `<option value="${k}" ${k === current ? "selected" : ""}>${esc(n)}</option>`).join("") + "</select>";
+
+const NARRATORS = [
+  ["Friendly young woman", "female, young adult, moderate pitch"],
+  ["Calm young man", "male, young adult, low pitch"],
+  ["Wise grandmother", "female, elderly, low pitch"],
+  ["Storytelling grandfather", "male, elderly, very low pitch"],
+  ["Teen girl", "female, teenager, high pitch"],
+  ["Teen boy", "male, teenager, moderate pitch"],
+  ["British documentary", "male, middle-aged, low pitch, british accent"],
+  ["Australian guide", "female, middle-aged, moderate pitch, australian accent"],
+  ["Secret whisper", "female, young adult, whisper"],
+];
+const TONES = [
+  ["Favorite teacher", "friendly and clear, like a favorite teacher"],
+  ["Mystery", "mysterious, like a detective story, building suspense"],
+  ["Funny", "funny and playful, with light jokes"],
+  ["Movie trailer", "epic and dramatic, like a movie trailer"],
+  ["Bedtime story", "calm and gentle, like a bedtime story"],
+  ["Sports commentator", "excited, like a sports commentator calling a big game"],
+  ["Nature documentary", "serious and full of wonder, like a nature documentary"],
+  ["News report", "short and factual, like a TV news report"],
+];
+const presetOptions = (list, current, first) => `<option value="">${first}</option>` +
+  list.map(([name, text]) => `<option value="${esc(text)}" ${text === current ? "selected" : ""}>${esc(name)}</option>`).join("");
+
 let P = null;            // the open project
 let tab = "home";
 let jobs = [];
@@ -95,10 +157,10 @@ async function save(part) {
   clearTimeout(saveTimers[part]);
   delete saveTimers[part];
   const body = {};
-  if (part === "project") Object.assign(body, { title: P.title, idea: P.idea, audience: P.audience, minutes: P.minutes, language: P.language });
+  if (part === "project") Object.assign(body, { title: P.title, idea: P.idea, audience: P.audience, minutes: P.minutes, language: P.language, tone: P.tone });
   if (part === "storyline") body.storyline = P.storyline;
   if (part === "scenes") body.scenes = P.scenes.map((s) => ({ id: s.id, title: s.title, narration: s.narration, picture: s.picture, onscreen: s.onscreen, picture_mode: s.picture_mode }));
-  if (part === "look") Object.assign(body, { style: P.style, voice: P.voice, music_volume: P.music_volume });
+  if (part === "look") Object.assign(body, { style: P.style, voice: P.voice, music_volume: P.music_volume, video: P.video });
   const fresh = await api("PUT", `/api/projects/${P.slug}`, body);
   P.status = fresh.status;
   P.scenes.forEach((s, i) => { s._done = fresh.scenes[i]?._done; });
@@ -146,6 +208,10 @@ function renderStory() {
         <label>Who will watch it?<input data-p="audience" value="${esc(P.audience)}"></label>
         <label>How long? (minutes)<input data-p="minutes" type="number" min="1" max="30" step="0.5" value="${P.minutes}"></label>
       </div>
+      <div class="row">
+        <label style="flex:0 0 220px">Tone of the writing<select id="tonePick">${presetOptions(TONES, P.tone, "Pick a tone…")}</select></label>
+        <label>…or describe it in your own words<input data-p="tone" value="${esc(P.tone)}"></label>
+      </div>
       <button class="primary" data-act="storyline">✍️ ${beats.length ? "Write a new storyline" : "Write the storyline"}</button>
       <span class="mut small">The writing helper drafts it. Then it's yours to change.</span>
     </div>
@@ -176,6 +242,14 @@ $("#tab-story").addEventListener("input", (e) => {
   if (t.dataset.p) { P[t.dataset.p] = t.type === "number" ? parseFloat(t.value) || 1 : t.value; saveSoon("project"); }
   if (t.dataset.sl) { P.storyline.logline = t.value; saveSoon("storyline"); }
   if (t.dataset.beat) { P.storyline.beats[+t.dataset.beat][t.dataset.k] = t.value; saveSoon("storyline"); }
+});
+
+$("#tab-story").addEventListener("change", (e) => {
+  if (e.target.id === "tonePick" && e.target.value) {
+    P.tone = e.target.value;
+    $("#tab-story input[data-p=tone]").value = P.tone;
+    save("project");
+  }
 });
 
 $("#tab-story").addEventListener("click", async (e) => {
@@ -245,13 +319,35 @@ async function renderScenes() {
   el.innerHTML = `
     <h2>Step 2 · Scenes <span class="mut small">${P.scenes.length} scenes · about ${Math.round(total / 60 * 10) / 10} minutes of narration</span></h2>
     <div class="card">
+      <h3 style="margin-top:4px">🎙 The narrator</h3>
       <div class="row">
-        <label>Narrator voice<select id="voicePick"><option value="">Describe a voice →</option></select></label>
-        <label>Voice description (used when no saved voice is picked)<input id="voiceDescribe" value="${esc(P.voice.describe)}" placeholder="female, young adult, moderate pitch"></label>
-        <label>Speed<input id="voiceSpeed" type="number" min="0.7" max="1.3" step="0.05" value="${P.voice.speed}"></label>
+        <label style="flex:0 0 220px">Saved voice (from VoiceStudio)<select id="voicePick"><option value="">None: describe one →</option></select></label>
+        <label style="flex:0 0 220px">Pick a narrator<select id="narratorPick" ${P.voice.profile_id ? "disabled" : ""}>${presetOptions(NARRATORS, P.voice.describe, "Pick a narrator…")}</select></label>
+        <label>…or describe the voice<input id="voiceDescribe" value="${esc(P.voice.describe)}" ${P.voice.profile_id ? "disabled" : ""} placeholder="female, young adult, moderate pitch"></label>
+        <label style="flex:0 0 110px">Speed<input id="voiceSpeed" type="number" min="0.7" max="1.3" step="0.05" value="${P.voice.speed}"></label>
       </div>
-      <label>Picture style (added to every picture prompt, so the whole video looks like one piece)
-        <textarea id="styleBox" rows="2">${esc(P.style)}</textarea></label>
+      <div class="bar"><span id="voiceHeard" class="mut small"></span></div>
+      <div class="bar"><button class="small" data-act="try_voice">▶ Hear this voice</button>
+        ${P.voice_try ? `<audio controls src="${P.voice_try}" style="height:32px"></audio>` : ""}</div>
+      <h3>🎬 Video style</h3>
+      <div class="row">
+        <label style="flex:0 0 220px">Pick a video style<select id="videoStylePick"><option value="">Pick a style…</option>
+          ${VIDEO_STYLES.map(([name]) => `<option>${esc(name)}</option>`).join("")}</select></label>
+        <label>Camera ${choice("motionPick", MOTION_NAMES, P.video.motion)}</label>
+        <label>Captions ${choice("captionsPick", CAPTION_NAMES, P.video.captions)}</label>
+        <label>Between scenes ${choice("transitionPick", TRANSITION_NAMES, P.video.transition)}</label>
+      </div>
+      <div class="bar"><button class="small" data-act="restyle_pictures">✍️ Rewrite every picture description to fit this style</button>
+        <span class="mut small">Do this after switching to a very different style (e.g. photos → stick figures). Each scene's ↶ Undo brings its old one back.</span></div>
+      <p class="mut small">A video style sets the look of the pictures and how the video moves. Then change any part of it.
+        Camera, captions and between-scenes only re-render the scenes (fast); a new look repaints every picture (slow).</p>
+      <h3>🎨 The look of the pictures</h3>
+      <div class="row">
+        <label style="flex:0 0 220px">Pick a look<select id="lookPick">${presetOptions(LOOKS, P.style, "Pick a look…")}</select></label>
+        <label>Picture style (added to every picture, so the whole video looks like one piece)
+          <textarea id="styleBox" rows="2">${esc(P.style)}</textarea></label>
+      </div>
+      <p class="mut small">Tip: paint one scene to try a look before you paint them all. Changing the style marks every picture “to do”.</p>
       <button class="primary" data-act="make_all">⚡ Make everything</button>
       <span class="mut small">Records, paints and renders every scene that isn't done yet, then builds the final video. Takes a while; watch the panel on the right →</span>
     </div>
@@ -298,11 +394,26 @@ async function renderScenes() {
     }).join("")}
     <button data-act="add">+ Add a scene at the end</button>`;
 
+  showVoiceHeard();
   const voices = await loadVoices();
   const pick = $("#voicePick");
   if (pick) {
     pick.innerHTML += voices.map((x) => `<option value="${esc(x.id)}" ${P.voice.profile_id === x.id ? "selected" : ""}>${esc(x.name)}${x.language ? ` (${esc(x.language)})` : ""}</option>`).join("");
   }
+}
+
+let heardTimer = null;
+function showVoiceHeard() {
+  clearTimeout(heardTimer);
+  heardTimer = setTimeout(async () => {
+    const el = $("#voiceHeard");
+    if (!el) return;
+    if (P.voice.profile_id) { el.textContent = "Using a saved voice from VoiceStudio."; return; }
+    const r = await api("GET", `/api/voice/understand?text=${encodeURIComponent(P.voice.describe)}`).catch(() => null);
+    if (!r || r.instruct === null) { el.textContent = ""; return; }
+    el.innerHTML = `The narrator understands: <b>${esc(r.instruct || "nothing yet")}</b>` +
+      (r.unmatched.length ? ` · it ignores: <span style="color:var(--warn)">${esc(r.unmatched.join(", "))}</span> (see the Styles guide for words it knows)` : "");
+  }, 400);
 }
 
 $("#tab-scenes").addEventListener("input", (e) => {
@@ -312,14 +423,28 @@ $("#tab-scenes").addEventListener("input", (e) => {
     if (t.dataset.k === "narration") $(`#wc-${sid}`).textContent = `(${words(t.value)} words, ~${Math.round(estSeconds(t.value))} s)`;
     saveSoon("scenes");
   }
-  if (t.id === "voiceDescribe") { P.voice.describe = t.value; saveSoon("look"); }
+  if (t.id === "voiceDescribe") { P.voice.describe = t.value; saveSoon("look"); showVoiceHeard(); }
   if (t.id === "voiceSpeed") { P.voice.speed = parseFloat(t.value) || 1; saveSoon("look"); }
   if (t.id === "styleBox") { P.style = t.value; saveSoon("look"); }
 });
 
 $("#tab-scenes").addEventListener("change", async (e) => {
   const t = e.target;
-  if (t.id === "voicePick") { P.voice.profile_id = t.value; await save("look"); }
+  if (t.id === "voicePick") { P.voice.profile_id = t.value; await save("look"); renderScenes(); }
+  if (t.id === "narratorPick" && t.value) { P.voice.describe = t.value; $("#voiceDescribe").value = t.value; await save("look"); showVoiceHeard(); }
+  if (t.id === "videoStylePick" && t.value) {
+    const [, look, video] = VIDEO_STYLES.find(([n]) => n === t.value);
+    P.style = LOOKS.find(([n]) => n === look)[1];
+    P.video = { ...video };
+    await save("look");
+    renderScenes();
+    toast(`Video style: ${t.value}. Paint one scene to try it, then ⚡ Make everything.`);
+  }
+  if (["motionPick", "captionsPick", "transitionPick"].includes(t.id)) {
+    P.video = { ...P.video, [{ motionPick: "motion", captionsPick: "captions", transitionPick: "transition" }[t.id]]: t.value };
+    await save("look");
+  }
+  if (t.id === "lookPick" && t.value) { P.style = t.value; $("#styleBox").value = t.value; await save("look"); }
   if (t.dataset.pm) {
     const s = P.scenes.find((x) => x.id === t.dataset.sid);
     if (t.dataset.pm === "upload") { $(`input[data-upload="${s.id}"]`).click(); return; }
@@ -343,6 +468,8 @@ $("#tab-scenes").addEventListener("click", async (e) => {
   if (!a) return;
   const idx = P.scenes.findIndex((s) => s.id === sid);
   if (a === "make_all") return job("make_all");
+  if (a === "try_voice") return job("try_voice");
+  if (a === "restyle_pictures") return job("restyle_pictures");
   if (["voice", "picture", "render"].includes(a)) return job(a, { scene: sid });
   if (a === "retake-voice" || a === "retake-picture") {
     await flushSaves();

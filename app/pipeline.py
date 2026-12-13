@@ -39,15 +39,16 @@ def picture_key(p: dict, s: dict) -> str:
     return store.fingerprint("ai", s["picture"].strip(), p["style"].strip(), s.get("picture_seed", 1))
 
 
-def motion(s: dict) -> int:
-    """Which camera move a scene gets. Taken from its id, never its position, so adding, deleting or
+def variant(s: dict) -> int:
+    """Which way a scene's camera moves. Taken from its id, never its position, so adding, deleting or
     moving a scene leaves every other scene's render up to date (pinned by tests/test_pipeline.py)."""
     return int(s["id"][1:]) % 4
 
 
 def render_key(p: dict, s: dict) -> str:
     return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
-                             s["title"], s["onscreen"], motion(s))
+                             s["title"], s["onscreen"], variant(s),
+                             scene_html.video_settings(p))
 
 
 def status(slug: str, p: dict) -> list:
@@ -149,7 +150,8 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
     if has_picture:
         shutil.copy(d / "picture.png", build / "assets" / "picture.png")
     seconds = voice.duration(d / "voice.wav")
-    page = scene_html.build(s, motion(s), seconds, has_picture, bool(s["narration"].strip()))
+    page = scene_html.build(s, variant(s), seconds, has_picture, bool(s["narration"].strip()),
+                           scene_html.video_settings(p))
     (build / "index.html").write_text(page, encoding="utf-8")
     (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
     (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))
@@ -260,6 +262,37 @@ def do_edit_scene(slug: str, sid: str, instruction: str, job=None) -> None:
     store.update(slug, fn)
     changed = [k for k in store.SCENE_FIELDS if out.get(k, "") != s.get(k, "")]
     log(job, "   changed: " + (", ".join(changed) if changed else "nothing"))
+
+
+TRY_LINE = {"en": "Hi! This is how I'll sound as the narrator of your video.",
+            "zh": "你好！我會用這個聲音為你的影片旁白。"}
+
+
+def do_try_voice(slug: str, job=None) -> None:
+    """A short sample of the current narrator settings: projects/<slug>/voice-try.wav."""
+    p = store.load(slug)
+    v = voice.voice_settings(p)
+    text = (p["scenes"][0]["narration"].split(".")[0] + ".") if p["scenes"] and p["scenes"][0]["narration"].strip() \
+        else TRY_LINE.get(v["language"], TRY_LINE["en"])
+    log(job, f"🎙  trying the voice: “{text}”")
+    voice.speak(text, v, store.project_dir(slug) / "voice-try.wav")
+
+
+def do_restyle_pictures(slug: str, job=None) -> None:
+    """Rewrite every illustrated scene's picture description to fit the current picture style."""
+    p = store.load(slug)
+    for s in p["scenes"]:
+        if s.get("picture_mode", "ai") != "ai":
+            continue
+        log(job, f"✍️  rewriting the picture for {s['id']}: {s['title']}")
+        new = llm.restyle_picture(p, s)
+
+        def fn(p, sid=s["id"], new=new):
+            sc = store.find_scene(p, sid)
+            sc["_undo"] = {k: sc[k] for k in store.SCENE_FIELDS}
+            sc["picture"] = new
+        store.update(slug, fn)
+        log(job, f"   {new}")
 
 
 def do_make_all(slug: str, job=None) -> None:

@@ -20,6 +20,7 @@ LOCK = threading.RLock()
 SCENE_FIELDS = ("title", "narration", "picture", "onscreen")
 
 DEFAULT_VOICE = {"profile_id": "", "describe": "female, young adult, moderate pitch", "seed": 3, "speed": 1.0}
+DEFAULT_TONE = "friendly and clear, like a favorite teacher"
 DEFAULT_STYLE = "storybook illustration, soft warm light, rich colors, detailed, cinematic composition"
 
 
@@ -67,7 +68,8 @@ def create(title: str, idea: str, audience: str, minutes: float, language: str) 
         save(slug, {
             "title": title, "idea": idea, "audience": audience, "minutes": minutes, "language": language,
             "storyline": {"logline": "", "beats": []},
-            "voice": dict(DEFAULT_VOICE), "style": DEFAULT_STYLE, "music_volume": 0.12,
+            "voice": dict(DEFAULT_VOICE), "style": DEFAULT_STYLE, "tone": DEFAULT_TONE, "music_volume": 0.12,
+            "video": {"motion": "gentle", "captions": "classic", "transition": "fade"},
             "next_id": 1, "scenes": [],
         })
         return slug

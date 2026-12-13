@@ -61,13 +61,16 @@ flowchart LR
 
 ## Warm-up projects (5–15 minutes each)
 
-### 1. Change the caption look
-Open `app/scene_html.py` and find `.cap span {`. Try:
-- `color: #ffe066;` for yellow captions
-- `font-size: 64px;` for bigger captions
-- `font-family: "Chalkboard SE";` for a handwritten feel
+### 1. Invent a caption style
+Open `app/scene_html.py` and find `CAPTIONS = {`. Each entry is a caption style written in CSS. Copy the `"classic"` entry, call it `"neon"`, and change it:
+- `color: #39ff14;` for bright green
+- `text-shadow: 0 0 20px #39ff14;` for a glow
+- `font-family: "Futura";` for a different font
 
-Restart StoryReel, click 🎬 **Render scene** on any scene, and play it.
+Then add `neon: "Neon glow"` to `CAPTION_NAMES` in `static/app.js`, restart StoryReel, pick it under **Captions**, and render a scene.
+
+### 1b. Invent a video style
+In `static/app.js`, `VIDEO_STYLES` lists the video styles: a name, a look (from `LOOKS`) and the camera, captions and change between scenes. Add your own, e.g. a "Spooky" look of `"dark pencil drawing, moonlight, fog, long shadows"` with gentle camera, typewriter captions and fades through black.
 
 ### 2. Change the colors of the studio page
 Open `static/style.css`. The first lines set the colors (`--bg`, `--accent`, …). Change `--accent: #c8a45c;` to your favorite color and reload the page.
@@ -94,7 +97,10 @@ YouTube can show subtitles from an `.srt` file. Write one while building the fin
 ### 8. A vertical version for phones
 Make a 1080×1920 version. `config.py` holds `WIDTH, HEIGHT`; `scene_html.py` places things for a wide screen. You'll need different positions for the heading and captions.
 
-### 9. Your own idea
+### 9. Real animation
+Make characters actually move. Draw Things can run video models (like Wan) that turn a picture into a few seconds of motion. Its API takes the same request as a picture, plus settings like `num_frames`. Try it for one "hero" scene: get a short clip, then use it in `scene_html.py` with a `<video>` instead of the `<img>`. Warning: on a laptop each clip takes minutes, which is why StoryReel uses camera moves instead.
+
+### 10. Your own idea
 What would make your videos better? A "read the whole script aloud" button? Chapters? Sound effects? A quiz at the end? Look at how a similar feature works, copy the pattern, and change it.
 
 ---

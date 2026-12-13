@@ -99,7 +99,7 @@ They talk using **HTTP**, the same language your browser uses with websites. The
 
 ```json
 POST http://localhost:7860/sdapi/v1/txt2img
-{ "prompt": "a honeybee dancing on a honeycomb. storybook illustration, soft warm light",
+{ "prompt": "storybook illustration, soft warm light. a honeybee dancing on a honeycomb. storybook illustration, soft warm light",
   "width": 1344, "height": 768, "seed": 1 }
 ```
 

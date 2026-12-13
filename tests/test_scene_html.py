@@ -25,9 +25,24 @@ def test_caption_times_fill_the_narration():
     assert abs(times[-1][0] + times[-1][1] - 4.4 - 0.3) < 0.01
 
 
-def test_zoom_never_shows_the_frame_edge():
-    # sliding sideways by DRIFT% needs the picture scaled at least 1 + 2·DRIFT/100 to keep both edges covered
-    assert min(scene_html.ZOOM) >= 1 + 2 * scene_html.DRIFT / 100
+def test_no_camera_move_shows_the_frame_edge():
+    # sliding sideways by drift% needs the picture scaled at least 1 + 2·drift/100 to keep both edges covered
+    for name, (low, high, drift, _) in scene_html.MOTIONS.items():
+        assert low >= 1 + 2 * drift / 100, name
+
+
+def test_every_video_setting_builds_a_page():
+    scene = {"title": "Bees", "narration": "Bees dance in the hive.", "onscreen": ""}
+    for motion in scene_html.MOTIONS:
+        for captions in scene_html.CAPTIONS:
+            for transition in scene_html.TRANSITIONS:
+                video = {"motion": motion, "captions": captions, "transition": transition}
+                page = scene_html.build(scene, 1, 2.0, True, True, video)
+                assert ('class="clip cap"' in page) == (captions != "none")
+
+
+def test_unknown_video_settings_fall_back_to_defaults():
+    assert scene_html.video_settings({"video": {"motion": "spin", "captions": "huge"}}) == scene_html.VIDEO_DEFAULTS
 
 
 def test_scene_page_has_its_parts():

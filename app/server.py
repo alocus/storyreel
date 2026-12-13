@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import doctor, jobs, llm, pipeline, store, voice
+from . import doctor, jobs, llm, pipeline, scene_html, store, voice
 from .config import STATIC, save_settings, settings
 
 app = FastAPI(title="StoryReel")
@@ -62,6 +62,14 @@ def voices():
         return []
 
 
+@app.get("/api/voice/understand")
+def voice_understand(text: str = ""):
+    try:
+        return voice.understand(text)
+    except Exception:
+        return {"instruct": None, "unmatched": []}
+
+
 @app.get("/api/models")
 def models():
     try:
@@ -88,7 +96,9 @@ def get_project(slug: str):
     root = store.project_dir(slug)
     final = root / "final.mp4"
     music = next(iter(sorted(root.glob("music.*"))), None)
-    return {"slug": slug, **p, "status": pipeline.status(slug, p),
+    sample = root / "voice-try.wav"
+    return {"slug": slug, **p, "tone": p.get("tone", store.DEFAULT_TONE), "video": scene_html.video_settings(p),
+            "voice_try": f"/files/{slug}/voice-try.wav?v={int(sample.stat().st_mtime)}" if sample.exists() else None, "status": pipeline.status(slug, p),
             "final": f"/files/{slug}/final.mp4?v={int(final.stat().st_mtime)}" if final.exists() else None,
             "music": music.name if music else None}
 
@@ -100,9 +110,11 @@ def put_project(slug: str, body: dict):
     _project(slug)
 
     def fn(p):
-        for k in ("title", "idea", "audience", "minutes", "language", "style", "music_volume"):
+        for k in ("title", "idea", "audience", "minutes", "language", "style", "tone", "music_volume"):
             if k in body:
                 p[k] = body[k]
+        if "video" in body:
+            p["video"] = scene_html.video_settings({"video": {**p.get("video", {}), **body["video"]}})
         if "voice" in body:
             p["voice"] = {**p["voice"], **{k: body["voice"][k] for k in store.DEFAULT_VOICE if k in body["voice"]}}
         if "storyline" in body:

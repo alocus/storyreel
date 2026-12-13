@@ -54,6 +54,16 @@ def test_deleting_or_moving_a_scene_keeps_the_others_rendered(projects):
     assert pipeline.render_key(p, store.find_scene(p, "s002")) == keys["s002"]
 
 
+def test_changing_the_video_style_rerenders_but_keeps_voices(projects):
+    slug = make(projects)
+    p = store.load(slug)
+    s = p["scenes"][0]
+    voice_before, render_before = pipeline.voice_key(p, s), pipeline.render_key(p, s)
+    p["video"] = {"motion": "still", "captions": "bold", "transition": "cut"}
+    assert pipeline.voice_key(p, s) == voice_before
+    assert pipeline.render_key(p, s) != render_before
+
+
 def test_scene_ids_are_never_reused(projects):
     slug = make(projects)
 

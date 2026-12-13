@@ -55,7 +55,8 @@ SCENE_RULES = """Each scene has:
 - narration: exactly what the narrator says, written in {language}. About {words} words. No stage directions,
   no "Scene 1", no sound effects, nothing in brackets. Just the spoken words.
 - picture: one still image that shows this moment, written in English for an image generator: who or what is in it,
-  where, the lighting and the camera angle, in one or two sentences. Never ask for words, letters or signs in the image.
+  where, and the camera angle, in one or two sentences. Never ask for words, letters or signs in the image.
+  {picture_style}
 - onscreen: a short heading to show on screen (at most 6 words), or "" for none. Use it for the first scene of a
   new part of the story, a key fact, or a question. Most scenes should have "".
 """
@@ -101,10 +102,39 @@ def language_name(code: str) -> str:
     return LANGUAGES.get(code, code)
 
 
+def picture_style(p: dict) -> str:
+    style = (p.get("style") or "").strip()
+    if not style:
+        return ""
+    return (f"Every picture will be drawn in this style: {style}. Describe only what can be shown well in that style "
+            "(for simple styles like stick figures or doodles: simple poses, objects and actions, no close-ups of faces). "
+            "Don't repeat the style words; they are added automatically.")
+
+
+PICTURE_SCHEMA = {"type": "object", "properties": {"picture": {"type": "string"}}, "required": ["picture"]}
+
+
+def restyle_picture(p: dict, scene: dict) -> str:
+    """A new picture description for one scene that fits the project's current picture style."""
+    prompt = f"""A narrated video called "{p['title']}" shows one still picture per scene.
+This scene's narration: {scene['narration']}
+Its current picture description: {scene['picture'] or '(none)'}
+
+Write a new picture description for this scene, in English, one or two sentences: who or what is in it,
+where, and the camera angle. Never ask for words, letters or signs in the image.
+{picture_style(p)}"""
+    return chat_json(prompt, PICTURE_SCHEMA, temperature=0.6)["picture"].strip()
+
+
+def tone(p: dict) -> str:
+    return (p.get("tone") or "friendly and clear").strip()
+
+
 def write_storyline(p: dict) -> dict:
     prompt = f"""Plan a narrated video.
 Idea: {p['idea']}
 Audience: {p['audience'] or 'high-school students'}
+Tone of the writing: {tone(p)}
 Length: about {p['minutes']} minutes.
 Language of the narration: {language_name(p['language'])}.
 
@@ -131,12 +161,13 @@ def write_scenes_for_beat(p: dict, index: int) -> list:
 Video title: {p['title']}
 What it's about: {p['storyline']['logline']}
 Audience: {p['audience'] or 'high-school students'}
+Tone of the writing: {tone(p)}
 The whole outline:
 {outline}
 
 Now write ONLY part {index + 1}, "{beat['title']}": {beat['summary']}
 Write {count} scenes for this part. They continue straight on from part {index} and lead into part {index + 2}.
-{SCENE_RULES.format(language=language_name(p['language']), words=words)}"""
+{SCENE_RULES.format(language=language_name(p['language']), words=words, picture_style=picture_style(p))}"""
     out = chat_json(prompt, SCENES_SCHEMA)
     return [{k: str(s.get(k, "")).strip() for k in SCENE_SCHEMA["required"]} for s in out["scenes"]]
 
@@ -156,7 +187,7 @@ Keep everything the request does not ask to change. Answer with the whole update
 
 def edit_scene(p: dict, scene: dict, before: str, after: str, instruction: str) -> dict:
     current = json.dumps({k: scene.get(k, "") for k in SCENE_SCHEMA["required"]}, ensure_ascii=False, indent=1)
-    prompt = f"""This is one scene of a narrated video called "{p['title']}".
+    prompt = f"""This is one scene of a narrated video called "{p['title']}". Tone of the writing: {tone(p)}.
 The narration just before it: {before or '(this is the first scene)'}
 The narration just after it: {after or '(this is the last scene)'}
 
@@ -167,7 +198,7 @@ Change it like this: {instruction}
 
 Keep everything the request does not ask to change. The narration must still flow from the scene before
 and into the scene after.
-{SCENE_RULES.format(language=language_name(p['language']), words='the same number of')}"""
+{SCENE_RULES.format(language=language_name(p['language']), words='the same number of', picture_style=picture_style(p))}"""
     out = chat_json(prompt, SCENE_SCHEMA, temperature=0.6)
     return {k: str(out.get(k, "")).strip() for k in SCENE_SCHEMA["required"]}
 

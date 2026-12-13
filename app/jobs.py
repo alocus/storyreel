@@ -20,12 +20,14 @@ KINDS = {
     "render": lambda j: pipeline.do_render(j["project"], j["scene"], j, force=True),
     "final": lambda j: pipeline.do_final(j["project"], j),
     "make_all": lambda j: pipeline.do_make_all(j["project"], j),
+    "try_voice": lambda j: pipeline.do_try_voice(j["project"], j),
+    "restyle_pictures": lambda j: pipeline.do_restyle_pictures(j["project"], j),
 }
 
 LABELS = {
     "storyline": "Write the storyline", "script": "Write the script", "edit_scene": "Change a scene",
     "voice": "Record voice", "picture": "Paint picture", "render": "Render scene",
-    "final": "Build final video", "make_all": "Make everything",
+    "final": "Build final video", "make_all": "Make everything", "try_voice": "Try the voice", "restyle_pictures": "Rewrite pictures for the style",
 }
 
 _jobs: dict = {}

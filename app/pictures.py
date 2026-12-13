@@ -23,8 +23,10 @@ def _url(path: str) -> str:
 
 
 def full_prompt(picture: str, style: str) -> str:
-    picture, style = picture.strip().rstrip("."), style.strip()
-    return f"{picture}. {style}" if style else picture
+    """The style goes first and last: image models weigh the start of a prompt most, and a style only at
+    the end loses to a description that sounds like a photo (pinned by tests/test_pictures.py)."""
+    picture, style = picture.strip().rstrip("."), style.strip().rstrip(".")
+    return f"{style}. {picture}. {style}" if style else picture
 
 
 def draw(picture: str, style: str, seed: int, out: Path) -> None:

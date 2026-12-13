@@ -35,13 +35,24 @@ def voice_settings(p: dict) -> dict:
             "seed": int(v.get("seed", 3)), "speed": float(v.get("speed", 1.0)), "language": p.get("language", "en")}
 
 
+def understand(description: str) -> dict:
+    """What the voice model makes of a description. It knows a fixed set of words (gender, age, pitch,
+    whisper, English accent); VoiceStudio keeps those and reports the rest as unmatched."""
+    if not description.strip():
+        return {"instruct": "", "unmatched": []}
+    r = requests.post(_url("/design/describe"), json={"description": description}, timeout=10)
+    r.raise_for_status()
+    d = r.json()
+    return {"instruct": d.get("instruct", ""), "unmatched": d.get("unmatched", [])}
+
+
 def speak(text: str, v: dict, out: Path, seed: int | None = None) -> float:
     form = {"text": spoken(text), "language": v["language"], "seed": str(seed if seed is not None else v["seed"]),
             "speed": str(v["speed"]), "num_step": "32"}
     if v["profile_id"]:
         form["profile_id"] = v["profile_id"]
     elif v["describe"]:
-        form["instruct"] = v["describe"]
+        form["instruct"] = understand(v["describe"])["instruct"] or v["describe"]
     try:
         r = requests.post(_url("/generate"), files={k: (None, val) for k, val in form.items()}, timeout=900)
     except requests.ConnectionError:
