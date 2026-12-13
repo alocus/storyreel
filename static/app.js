@@ -111,6 +111,7 @@ function render() {
   if (tab === "scenes") renderScenes();
   if (tab === "video") renderVideo();
   if (tab === "settings") renderSettings();
+  syncBusyButtons();
 }
 
 async function loadProjects() {
@@ -171,12 +172,45 @@ async function flushSaves() {
   await Promise.all(Object.keys(saveTimers).map((k) => save(k)));
 }
 
+// Each click starts one job. A job that is already queued or running is not started twice:
+// the server hands back the one in progress, and the buttons for it are greyed out until it ends.
+const starting = new Set();
 async function job(kind, extra = {}) {
-  await flushSaves();
+  const key = [kind, extra.scene || "", extra.instruction || ""].join("|");
+  if (starting.has(key)) return;            // a second click while the first is still being sent
+  starting.add(key);
   try {
-    await api("POST", `/api/projects/${P.slug}/jobs`, { kind, ...extra });
+    await flushSaves();
+    const r = await api("POST", `/api/projects/${P.slug}/jobs`, { kind, ...extra });
+    if (r.already) toast("That is already running or waiting. Watch it on the right.");
+    else toast("Started. Watch it on the right.", 2500);
     pollJobs();
   } catch (e) { toast(e.message); }
+  finally { starting.delete(key); }
+}
+
+// Which job kinds each button starts (a button can also start a job for one scene).
+const JOBS_OF_ACT = {
+  storyline: ["storyline"], "storyline-edit": ["storyline"], script: ["script"], make_all: ["make_all"],
+  try_voice: ["try_voice"], restyle_pictures: ["restyle_pictures"], final: ["final"],
+  voice: ["voice"], "retake-voice": ["voice"], picture: ["picture"], "retake-picture": ["picture"],
+  render: ["render"], edit: ["edit_scene"],
+};
+
+// Grey out a button while its job is queued or running; put it back when the job ends.
+function syncBusyButtons() {
+  const active = jobs.filter((j) => ["running", "queued"].includes(j.status));
+  $$("main [data-act]").forEach((b) => {
+    const kinds = JOBS_OF_ACT[b.dataset.act];
+    if (!kinds) return;
+    const sid = b.dataset.sid;
+    const busy = active.some((j) => kinds.includes(j.kind) && (!sid || j.scene === sid));
+    if (busy) {
+      if (!b.disabled || b.dataset.busy) { b.disabled = true; b.dataset.busy = "1"; b.title = "Already running. Watch it on the right."; }
+    } else if (b.dataset.busy) {
+      b.disabled = false; delete b.dataset.busy; b.removeAttribute("title");
+    }
+  });
 }
 
 // ---------- home ----------
@@ -601,6 +635,7 @@ async function pollJobs() {
   }
   lastJobState.primed = true;
   renderJobs();
+  syncBusyButtons();
   if (changed) {
     await reloadProject();
     const fresh = jobs.find((j) => j.status === "done");
