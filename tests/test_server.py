@@ -34,3 +34,17 @@ def test_edit_needs_an_instruction(projects):
     slug = store.create("Edit", "idea", "", 1, "en")
     r = client.post(f"/api/projects/{slug}/jobs", json={"kind": "edit_scene", "scene": "s001", "instruction": " "})
     assert r.status_code == 400
+
+
+def test_same_job_twice_is_not_queued_twice(projects, monkeypatch):
+    from threading import Event
+
+    from app import jobs
+
+    release = Event()
+    monkeypatch.setitem(jobs.KINDS, "storyline", lambda j: release.wait(5))  # hold the worker busy
+    slug = store.create("Dup", "idea", "", 1, "en")
+    first = client.post(f"/api/projects/{slug}/jobs", json={"kind": "storyline"}).json()
+    again = client.post(f"/api/projects/{slug}/jobs", json={"kind": "storyline"}).json()
+    assert again["id"] == first["id"] and again["already"] is True
+    release.set()

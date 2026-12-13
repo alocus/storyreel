@@ -36,12 +36,22 @@ _ids = itertools.count(1)
 _lock = threading.Lock()
 
 
+def _same_work(job: dict, kind: str, project: str, params: dict) -> bool:
+    return (job["kind"] == kind and job["project"] == project
+            and job.get("scene") == params.get("scene") and job.get("instruction", "") == params.get("instruction", ""))
+
+
 def enqueue(kind: str, project: str, **params) -> dict:
+    """Queue a job. If the exact same job is already queued or running, return that one instead:
+    a double-click must not stack up identical runs that overwrite each other."""
     if kind not in KINDS:
         raise ValueError(f"unknown job: {kind}")
-    job = {"id": next(_ids), "kind": kind, "label": LABELS[kind], "project": project, **params,
-           "status": "queued", "log": [], "error": "", "created": time.time(), "started": None, "ended": None}
     with _lock:
+        for old in _jobs.values():
+            if old["status"] in ("queued", "running") and _same_work(old, kind, project, params):
+                return {**old, "already": True}
+        job = {"id": next(_ids), "kind": kind, "label": LABELS[kind], "project": project, **params,
+               "status": "queued", "log": [], "error": "", "created": time.time(), "started": None, "ended": None}
         _jobs[job["id"]] = job
     _queue.put(job["id"])
     return job
