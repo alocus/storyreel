@@ -23,6 +23,10 @@ DEFAULTS = {
     "picture_width": 1344,
     "picture_height": 768,
     "picture_steps": 0,
+    # Draw Things model files to ask for by name (blank = whatever model is selected in the app). Naming them
+    # lets one run paint with an image model and animate with a video model, without switching in the app.
+    "picture_model": "",
+    "video_model": "",
 }
 
 

@@ -36,8 +36,19 @@ const VIDEO_STYLES = [
   ["Retro game", "Pixel art", { motion: "still", captions: "bold", transition: "cut" }],
   ["Clay animation", "Clay animation", { motion: "gentle", captions: "bold", transition: "fade" }],
   ["Chalk lesson", "Chalkboard", { motion: "still", captions: "classic", transition: "fade" }],
+  ["Animated storybook", "Storybook", { motion: "animated", captions: "classic", transition: "fade" }],
 ];
 const MOTION_NAMES = { gentle: "Gentle zoom", lively: "Lively zoom and pan", still: "Still (no movement)" };
+// The three ways a video can move. "camera" covers the three camera moves above.
+const MOVES = [
+  ["camera", "📷 Camera moves", "The picture stays still; the camera glides over it, like a documentary.", "fast"],
+  ["animated", "✏️ Simple animation", "The picture opens like a page, the camera looks around as the narrator talks, and words draw themselves in.", "fast"],
+  ["ai", "🎞 AI video", "A video model in Draw Things makes the picture itself move. About 20 minutes per scene on a 16 GB Mac, so use it for a few important scenes.", "slow"],
+];
+const moveOf = (motion) => (motion === "animated" || motion === "ai" ? motion : "camera");
+const MOVE_SHORT = { camera: "camera moves", animated: "simple animation", ai: "AI video" };
+let lastCamera = "gentle";   // remembered so switching away from camera moves and back keeps the choice
+let videoModel = "";         // from Settings; AI video needs one
 const CAPTION_NAMES = { classic: "Classic (white)", bold: "Bold cartoon (yellow, pops in)", marker: "Marker (dark on white)", typewriter: "Typewriter (old film)", none: "No captions" };
 const TRANSITION_NAMES = { fade: "Fade through black", "dip-white": "Fade through white", cut: "Straight cut" };
 const choice = (id, names, current) => `<select id="${id}">` +
@@ -160,7 +171,7 @@ async function save(part) {
   const body = {};
   if (part === "project") Object.assign(body, { title: P.title, idea: P.idea, audience: P.audience, minutes: P.minutes, language: P.language, tone: P.tone });
   if (part === "storyline") body.storyline = P.storyline;
-  if (part === "scenes") body.scenes = P.scenes.map((s) => ({ id: s.id, title: s.title, narration: s.narration, picture: s.picture, onscreen: s.onscreen, picture_mode: s.picture_mode }));
+  if (part === "scenes") body.scenes = P.scenes.map((s) => ({ id: s.id, title: s.title, narration: s.narration, picture: s.picture, onscreen: s.onscreen, picture_mode: s.picture_mode, motion: s.motion || "" }));
   if (part === "look") Object.assign(body, { style: P.style, voice: P.voice, music_volume: P.music_volume, video: P.video });
   const fresh = await api("PUT", `/api/projects/${P.slug}`, body);
   P.status = fresh.status;
@@ -194,7 +205,7 @@ const JOBS_OF_ACT = {
   storyline: ["storyline"], "storyline-edit": ["storyline"], script: ["script"], make_all: ["make_all"],
   try_voice: ["try_voice"], restyle_pictures: ["restyle_pictures"], final: ["final"],
   voice: ["voice"], "retake-voice": ["voice"], picture: ["picture"], "retake-picture": ["picture"],
-  render: ["render"], edit: ["edit_scene"],
+  render: ["render"], edit: ["edit_scene"], animate: ["animate"],
 };
 
 // Grey out a button while its job is queued or running; put it back when the job ends.
@@ -323,11 +334,25 @@ function sceneMedia(s, st) {
   return pic + audio;
 }
 
+// A scene's own Motion choice, in the same style as "Picture comes from:". AI video needs an illustrator picture.
+function sceneMotionRow(s) {
+  const own = s.motion || (s.animate ? "ai" : "");
+  const noAI = s.picture_mode !== "ai" ? "AI video needs a picture painted by the illustrator" : !videoModel ? "First pick a video model in ⚙ Settings" : "";
+  const opt = (k, label, extra = "") => `<label ${extra}><input type="radio" name="mv-${s.id}" data-mv="${k}" data-sid="${s.id}" ${own === k ? "checked" : ""} ${k === "ai" && noAI ? "disabled" : ""}> ${label}</label>`;
+  return `<div class="modes">Motion:
+    ${opt("", `same as the video (${MOVE_SHORT[moveOf(P.video.motion)]})`)}
+    ${opt("camera", "📷 camera moves")}
+    ${opt("animated", "✏️ simple animation")}
+    ${opt("ai", "🎞 AI video <span class='mut'>(slow)</span>", noAI ? `title="${noAI}"` : "")}
+  </div>`;
+}
+
 function chips(st) {
   const c = (label, state) => `<span class="chip ${state === "ok" ? "ok" : state === "todo" ? "todo" : ""}">${label} ${state === "ok" ? "✓" : state === "todo" ? "to do" : "—"}</span>`;
   let check = "";
   if (st.check && !st.check.ok) check = `<span class="chip bad" title="What the listen-back heard: ${esc(st.check.heard)}">voice may be misread (${Math.round(st.check.score * 100)}%)</span>`;
-  return c("🎙 voice", st.voice) + c("🎨 picture", st.picture === "none" ? "" : st.picture) + c("🎬 render", st.render) + check +
+  return c("🎙 voice", st.voice) + c("🎨 picture", st.picture === "none" ? "" : st.picture) +
+    (st.animate ? c("🎞 AI clip", st.animate) : "") + c("🎬 render", st.render) + check +
     (st.seconds ? `<span class="chip">${st.seconds.toFixed(1)} s</span>` : "");
 }
 
@@ -342,6 +367,8 @@ async function loadVoices() {
 
 async function renderScenes() {
   const el = $("#tab-scenes");
+  try { videoModel = (await api("GET", "/api/settings")).video_model || ""; } catch { videoModel = ""; }
+  if (MOTION_NAMES[P.video.motion]) lastCamera = P.video.motion;
   if (!P.scenes.length) {
     el.innerHTML = `<h2>Step 2 · Scenes</h2><div class="hint">No scenes yet. Go to <b>1 · Story</b>, write the storyline, then “Write the script”.
       Or add scenes by hand:</div><button data-act="add">+ Add a scene</button>`;
@@ -367,10 +394,20 @@ async function renderScenes() {
       <div class="row">
         <label style="flex:0 0 220px">Pick a video style<select id="videoStylePick"><option value="">Pick a style…</option>
           ${VIDEO_STYLES.map(([name]) => `<option>${esc(name)}</option>`).join("")}</select></label>
-        <label>Camera ${choice("motionPick", MOTION_NAMES, P.video.motion)}</label>
         <label>Captions ${choice("captionsPick", CAPTION_NAMES, P.video.captions)}</label>
         <label>Between scenes ${choice("transitionPick", TRANSITION_NAMES, P.video.transition)}</label>
       </div>
+      <h3>🎞 Motion: how the pictures move</h3>
+      <div class="moves">${MOVES.map(([k, name, desc, speed]) => {
+        const on = moveOf(P.video.motion) === k, blocked = k === "ai" && !videoModel;
+        return `<label class="move ${on ? "on" : ""} ${blocked ? "blocked" : ""}">
+          <span class="movehead"><input type="radio" name="move" data-move="${k}" ${on ? "checked" : ""} ${blocked ? "disabled" : ""}> <b>${name}</b>
+            <span class="speed ${speed === "fast" ? "fast" : "slow"}">${speed}</span></span>
+          <span class="movedesc">${desc}${blocked ? ` <b>First pick a video model in ⚙ Settings.</b>` : ""}</span>
+          ${k === "camera" ? `<span class="movesub">${choice("motionPick", MOTION_NAMES, MOTION_NAMES[P.video.motion] ? P.video.motion : lastCamera)}</span>` : ""}
+        </label>`;
+      }).join("")}</div>
+      <p class="mut small">This is for the whole video. Each scene can pick its own below (e.g. 🎞 AI video for one or two important scenes).</p>
       <div class="bar"><button class="small" data-act="restyle_pictures">✍️ Rewrite every picture description to fit this style</button>
         <span class="mut small">Do this after switching to a very different style (e.g. photos → stick figures). Each scene's ↶ Undo brings its old one back.</span></div>
       <p class="mut small">A video style sets the look of the pictures and how the video moves. Then change any part of it.
@@ -411,6 +448,7 @@ async function renderScenes() {
             <label><input type="radio" name="pm-${s.id}" data-pm="none" data-sid="${s.id}" ${s.picture_mode === "none" ? "checked" : ""}> no picture (title card)</label>
             <input type="file" accept="image/png,image/jpeg" data-upload="${s.id}" style="display:none">
           </div>
+          ${sceneMotionRow(s)}
           <label>🔤 On-screen heading (optional, short)<input data-sid="${s.id}" data-k="onscreen" value="${esc(s.onscreen)}"></label>
           <div class="bar">
             <button class="small" data-act="voice" data-sid="${s.id}">🎙 Record</button>
@@ -474,6 +512,19 @@ $("#tab-scenes").addEventListener("change", async (e) => {
     renderScenes();
     toast(`Video style: ${t.value}. Paint one scene to try it, then ⚡ Make everything.`);
   }
+  if (t.dataset.move) {
+    P.video = { ...P.video, motion: t.dataset.move === "camera" ? lastCamera : t.dataset.move };
+    await save("look");
+    renderScenes();
+    return;
+  }
+  if (t.dataset.mv !== undefined) {
+    P.scenes.find((x) => x.id === t.dataset.sid).motion = t.dataset.mv;
+    await save("scenes");
+    renderScenes();
+    return;
+  }
+  if (t.id === "motionPick") lastCamera = t.value;
   if (["motionPick", "captionsPick", "transitionPick"].includes(t.id)) {
     P.video = { ...P.video, [{ motionPick: "motion", captionsPick: "captions", transitionPick: "transition" }[t.id]]: t.value };
     await save("look");
@@ -504,7 +555,7 @@ $("#tab-scenes").addEventListener("click", async (e) => {
   if (a === "make_all") return job("make_all");
   if (a === "try_voice") return job("try_voice");
   if (a === "restyle_pictures") return job("restyle_pictures");
-  if (["voice", "picture", "render"].includes(a)) return job(a, { scene: sid });
+  if (["voice", "picture", "render", "animate"].includes(a)) return job(a, { scene: sid });
   if (a === "retake-voice" || a === "retake-picture") {
     await flushSaves();
     try { await api("POST", `/api/projects/${P.slug}/scenes/${sid}/retake`, { what: a.split("-")[1] }); pollJobs(); }
@@ -572,7 +623,10 @@ $("#tab-video").addEventListener("change", async (e) => {
 
 async function renderSettings() {
   const el = $("#tab-settings");
-  const [s, models, health] = await Promise.all([api("GET", "/api/settings"), api("GET", "/api/models"), api("GET", "/api/health")]);
+  const [s, models, health, dt] = await Promise.all([api("GET", "/api/settings"), api("GET", "/api/models"), api("GET", "/api/health"),
+    api("GET", "/api/drawthings-models").catch(() => ({ picture: [], video: [] }))]);
+  const pick = (key, list, blank) => `<select data-s="${key}"><option value="">${blank}</option>` +
+    [...new Set([...list, s[key]].filter(Boolean))].map((m) => `<option ${m === s[key] ? "selected" : ""}>${esc(m)}</option>`).join("") + "</select>";
   el.innerHTML = `
     <h2>Settings</h2>
     <h3>Is everything running?</h3>
@@ -592,6 +646,10 @@ async function renderSettings() {
         <label>Picture width<input data-s="picture_width" type="number" value="${s.picture_width}"></label>
         <label>Picture height<input data-s="picture_height" type="number" value="${s.picture_height}"></label>
         <label>Steps (0 = use the app's setting)<input data-s="picture_steps" type="number" value="${s.picture_steps}"></label>
+      </div>
+      <div class="row">
+        <label>Picture model ${pick("picture_model", dt.picture, "The one selected in Draw Things")}</label>
+        <label>Video model, for 🎞 AI video ${pick("video_model", dt.video, "None: AI video is off")}</label>
       </div>
     </div>
     <button class="primary" data-act="save-settings">Save settings</button>`;
