@@ -49,6 +49,7 @@ Want the full explanation, good enough to present in class? Read **[How it works
 
 ## What you need
 
+- A Mac account that is an **administrator** (school-managed Macs often aren't: ask whoever manages it).
 - A Mac with an **Apple Silicon** chip (M1, M2, M3, M4 or newer). Check under  → About This Mac → Chip.
 - **16 GB of memory** is best. 8 GB works with a smaller writing model, slowly.
 - About **30 GB of free disk space** for the apps and AI models.
@@ -56,14 +57,13 @@ Want the full explanation, good enough to present in class? Read **[How it works
 
 ## Install (about 30 minutes, mostly waiting for downloads)
 
-Open the **Terminal** app (press ⌘-Space, type `Terminal`, press Return), then paste these lines one at a time:
+1. **Get the folder.** This repo is private, so ask the owner to add your GitHub account. Then on the GitHub page click **Code → Download ZIP**, unzip it, rename the folder to `storyreel` and move it into **Documents**.
+2. **Run the installer.** Open the **Terminal** app (press ⌘-Space, type `Terminal`, press Return) and paste:
 
-```bash
-cd ~/Documents
-git clone https://github.com/alocus/storyreel.git
-cd storyreel
-./install.sh
-```
+   ```bash
+   cd ~/Documents/storyreel
+   ./install.sh
+   ```
 
 Then do three things by hand, once: open VoiceStudio, pick a model in Draw Things, and switch on Draw Things' API Server.
 **[The install guide](docs/INSTALL.md)** walks through every step, including what to do if something goes wrong.

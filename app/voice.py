@@ -81,6 +81,14 @@ def listen(path: Path, language: str) -> str:
     return r.json().get("text", "").strip()
 
 
+def release() -> None:
+    """Unload the voice model to free memory for the picture model; VoiceStudio reloads it when next needed."""
+    try:
+        requests.post(_url("/system/flush-memory"), params={"unload_model": "true"}, timeout=60)
+    except requests.RequestException:
+        pass
+
+
 def profiles() -> list:
     r = requests.get(_url("/profiles"), timeout=5)
     r.raise_for_status()

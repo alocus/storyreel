@@ -6,6 +6,7 @@ The web page shows the same checks as the colored dots at the top.
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import requests
 
@@ -46,8 +47,15 @@ def checks() -> list:
     ff = shutil.which("ffmpeg") and shutil.which("ffprobe")
     out.append(("ffmpeg (video stitcher)", bool(ff), "Installed." if ff else "Missing. Run: brew install ffmpeg"))
 
-    hf = HYPERFRAMES.exists() and GSAP.exists()
-    out.append(("HyperFrames (scene renderer)", hf, "Installed." if hf else "Missing. Run: npm install   (in this folder)"))
+    if not (HYPERFRAMES.exists() and GSAP.exists()):
+        out.append(("HyperFrames (scene renderer)", False, "Missing. Run: npm install   (in this folder)"))
+    else:
+        r = subprocess.run([str(HYPERFRAMES), "browser", "path"], capture_output=True, text=True)
+        lines = r.stdout.strip().splitlines()
+        chrome = r.returncode == 0 and bool(lines) and Path(lines[-1]).exists()
+        out.append(("HyperFrames (scene renderer)", chrome,
+                    "Installed, with its Chrome." if chrome else
+                    "Installed, but its Chrome is missing. Run: ./node_modules/.bin/hyperframes browser ensure"))
 
     node = shutil.which("node")
     ok, msg = False, "Missing. Run: brew install node"

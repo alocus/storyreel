@@ -69,7 +69,7 @@ def caption_times(groups: list, start: float, end: float) -> list:
     return out
 
 
-def build(scene: dict, index: int, voice_seconds: float, has_picture: bool, has_voice: bool) -> str:
+def build(scene: dict, motion: int, voice_seconds: float, has_picture: bool, has_voice: bool) -> str:
     e = lambda s: html.escape(s or "", quote=True)
     total = scene_length(voice_seconds)
     groups = caption_groups(scene.get("narration", "")) if has_voice else []
@@ -83,8 +83,8 @@ def build(scene: dict, index: int, voice_seconds: float, has_picture: bool, has_
     heading = scene.get("onscreen", "").strip()
     heading_html = (f'<div id="heading" class="clip" data-start="0" data-duration="{total}" data-track-index="2">'
                     f'<span>{e(heading)}</span></div>') if heading else ""
-    zoom_in = index % 2 == 0
-    drift = -DRIFT if index % 4 in (0, 3) else DRIFT
+    zoom_in = motion % 2 == 0
+    drift = -DRIFT if motion % 4 in (0, 3) else DRIFT
     return f"""<!doctype html>
 <html>
 <head>

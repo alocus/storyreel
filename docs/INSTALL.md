@@ -17,6 +17,8 @@ Click the  Apple menu → **About This Mac**.
 | **Memory: 16 GB or more** | ✅ Great |
 | **Memory: 8 GB** | 🟡 Works, slowly. Use the small writing model (see the end of this guide) |
 
+Your Mac account must be an **administrator**, because the installer adds developer tools. Check in System Settings → Users & Groups: your name should say **Admin**. School-managed Macs often aren't. If yours isn't, ask whoever manages it, or use a home Mac.
+
 Also check free disk space: Apple menu → **System Settings → General → Storage**. You need about **30 GB** free.
 
 ---
@@ -52,7 +54,7 @@ cd ~/Documents
 git clone https://github.com/alocus/storyreel.git
 ```
 
-If the Mac asks to install "command line developer tools", click **Install**, wait, then run the command again. GitHub will ask you to sign in.
+If the Mac asks to install "command line developer tools", click **Install**, wait, then run the command again. For a private repo, git needs a GitHub *token* instead of your password; if that's confusing, use Way A.
 
 ---
 
@@ -72,7 +74,7 @@ The installer runs 7 steps and prints a ✓ after each one:
 | 3 | **Python, Node.js, ffmpeg** | Python runs StoryReel, Node.js runs HyperFrames, ffmpeg edits video |
 | 4 | **Ollama, VoiceStudio, Draw Things** | the three AI apps: writer, narrator and illustrator |
 | 5 | StoryReel's Python packages | the libraries StoryReel's code uses |
-| 6 | **HyperFrames** | turns each scene into video |
+| 6 | **HyperFrames**, plus its own copy of Chrome | turns each scene into video (it "films" a hidden Chrome window) |
 | 7 | the **writing model** (about 5 GB) | the "brain" the writing helper uses |
 
 **Things that might happen:**
@@ -96,7 +98,9 @@ The installer runs 7 steps and prints a ✓ after each one:
 ## Step 5 · Set up Draw Things, the illustrator (5–15 minutes, once)
 
 1. Open **Draw Things**.
-2. Choose a model from the **model menu** (near the top of the left panel). A good, fast choice is **FLUX.1 [schnell]**; pick an 8-bit version if one is offered, because it uses less memory. Let it download.
+2. Choose a model from the **model menu** (near the top of the left panel) and let it download. Good choices:
+   - **16 GB Mac or more:** **FLUX.1 [schnell]** (8-bit if offered): good pictures in 4 steps.
+   - **8 GB Mac, or if FLUX is too slow:** an **SDXL "Lightning" or "Turbo"** model: smaller and faster.
 3. Make one test picture in Draw Things itself (type a prompt, press **Generate**) to be sure the model works.
 
 ---
@@ -113,7 +117,7 @@ This lets StoryReel ask Draw Things for pictures.
    - **IP:** localhost only (`127.0.0.1`), if you're asked
 4. Keep Draw Things open while you use StoryReel.
 
-> Menus move a little between Draw Things versions. If you can't find it, look in the app's settings for "Server" or "API".
+> Menus move between Draw Things versions, so the exact place may differ from what's written here. Look in the app's settings for "API Server", "Server" or "HTTP". What matters is: API Server **on**, **HTTP**, port **7860**. Then `./check.sh` should show Draw Things ✅.
 
 **No Draw Things? You can still make videos.** Each scene can use **your own picture** (a drawing, a photo) or **no picture** (a colored title card).
 

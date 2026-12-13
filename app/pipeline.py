@@ -39,15 +39,21 @@ def picture_key(p: dict, s: dict) -> str:
     return store.fingerprint("ai", s["picture"].strip(), p["style"].strip(), s.get("picture_seed", 1))
 
 
-def render_key(p: dict, s: dict, index: int) -> str:
+def motion(s: dict) -> int:
+    """Which camera move a scene gets. Taken from its id, never its position, so adding, deleting or
+    moving a scene leaves every other scene's render up to date (pinned by tests/test_pipeline.py)."""
+    return int(s["id"][1:]) % 4
+
+
+def render_key(p: dict, s: dict) -> str:
     return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
-                             s["title"], s["onscreen"], index % 4)
+                             s["title"], s["onscreen"], motion(s))
 
 
 def status(slug: str, p: dict) -> list:
     """For each scene: is each step done and still up to date?"""
     out = []
-    for i, s in enumerate(p["scenes"]):
+    for s in p["scenes"]:
         d = store.project_dir(slug) / "scenes" / s["id"]
         done = s.get("_done", {})
         out.append({
@@ -55,7 +61,7 @@ def status(slug: str, p: dict) -> list:
             "voice": "ok" if done.get("voice") == voice_key(p, s) and (d / "voice.wav").exists() else "todo",
             "picture": ("none" if s.get("picture_mode") == "none" else
                         "ok" if done.get("picture") == picture_key(p, s) and (d / "picture.png").exists() else "todo"),
-            "render": "ok" if done.get("render") == render_key(p, s, i) and (d / "scene.mp4").exists() else "todo",
+            "render": "ok" if done.get("render") == render_key(p, s) and (d / "scene.mp4").exists() else "todo",
             "check": s.get("_check"),
             "seconds": s.get("_seconds"),
         })
@@ -113,16 +119,17 @@ def do_picture(slug: str, sid: str, job=None, force=False) -> None:
         raise pictures.PictureError(f"Scene {sid} has no picture description. Write one, upload a picture, "
                                     "or choose 'no picture'.")
     log(job, f"🎨 painting {sid}: {s['title']}")
+    llm.unload()
+    voice.release()
     pictures.draw(s["picture"], p["style"], s.get("picture_seed", 1), d / "picture.png")
     _mark(slug, sid, "picture", key)
 
 
 def do_render(slug: str, sid: str, job=None, force=False) -> None:
     p = store.load(slug)
-    index = next(i for i, x in enumerate(p["scenes"]) if x["id"] == sid)
-    s = p["scenes"][index]
+    s = store.find_scene(p, sid)
     d = store.scene_dir(slug, sid)
-    key = render_key(p, s, index)
+    key = render_key(p, s)
     if not force and s.get("_done", {}).get("render") == key and (d / "scene.mp4").exists():
         return
     if s.get("_done", {}).get("voice") != voice_key(p, s) or not (d / "voice.wav").exists():
@@ -131,7 +138,7 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
             s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists()):
         do_picture(slug, sid, job)
     p = store.load(slug)
-    s = p["scenes"][index]
+    s = store.find_scene(p, sid)
     log(job, f"🎬 rendering {sid}: {s['title']}")
     build = d / "build"
     shutil.rmtree(build, ignore_errors=True)
@@ -142,7 +149,7 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
     if has_picture:
         shutil.copy(d / "picture.png", build / "assets" / "picture.png")
     seconds = voice.duration(d / "voice.wav")
-    page = scene_html.build(s, index, seconds, has_picture, bool(s["narration"].strip()))
+    page = scene_html.build(s, motion(s), seconds, has_picture, bool(s["narration"].strip()))
     (build / "index.html").write_text(page, encoding="utf-8")
     (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
     (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))
@@ -257,11 +264,13 @@ def do_edit_scene(slug: str, sid: str, instruction: str, job=None) -> None:
 
 def do_make_all(slug: str, job=None) -> None:
     """Every scene's voice, then every picture, then every render, then the final video.
-    Grouped by step so each app loads its model once, and the writing model is unloaded first."""
+    Grouped by step so each app loads its model once; each model is unloaded before the next one
+    loads, because a 16 GB Mac can't hold the writing, voice and picture models together."""
     llm.unload()
     p = store.load(slug)
     for s in p["scenes"]:
         do_voice(slug, s["id"], job)
+    voice.release()
     for s in store.load(slug)["scenes"]:
         do_picture(slug, s["id"], job)
     for s in store.load(slug)["scenes"]:

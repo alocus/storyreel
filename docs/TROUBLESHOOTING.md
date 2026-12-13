@@ -21,6 +21,8 @@ When a job fails, its message appears in red in the right-hand panel. Find that 
 | `zsh: command not found: brew` right after Homebrew installed | Close Terminal, open it again, `cd ~/Documents/storyreel`, and run `./install.sh` again. |
 | Asks for a password and nothing appears as you type | Normal. Type your Mac login password and press Return. |
 | "…can't be opened because Apple cannot check it for malicious software" | Open System Settings → Privacy & Security, scroll down, click **Open Anyway** next to the app's name. |
+| "This Mac account isn't an administrator" | Homebrew needs an admin account. Ask whoever manages the Mac, or use another Mac. |
+| VoiceStudio: "Cask … is unavailable" or "tap … not trusted" | Run `brew tap debpalash/tap && brew trust --cask debpalash/tap/voicestudio && brew install --cask debpalash/tap/voicestudio` |
 | A step shows `!` "Couldn't install … automatically" | Download that app from the website it shows, drag it into Applications, then run `./install.sh` again. |
 | `npm install failed` | Check Wi-Fi, then run `./install.sh` again. If it still fails: `rm -rf node_modules` and try again. |
 | "This Mac has an Intel chip" | Sorry: the AI models need Apple Silicon (M1 or newer). |
@@ -61,7 +63,7 @@ No Draw Things at all? Choose **my own picture** or **no picture (title card)** 
 
 | Message | Fix |
 |---|---|
-| **hyperframes failed** | Run `./check.sh`. If Node.js is too old: `brew upgrade node`. If HyperFrames is missing: `npm install` in the storyreel folder. |
+| **hyperframes failed** | Run `./check.sh`. If Node.js is too old: `brew upgrade node`. If HyperFrames is missing: `npm install` in the storyreel folder. If its Chrome is missing or broken: `./node_modules/.bin/hyperframes browser ensure --force` |
 | **ffmpeg failed** | `brew install ffmpeg` (or `brew reinstall ffmpeg`). |
 | The video has no sound | Check the scenes have a 🎙 voice ✓ and your Mac's volume is up. |
 | Music is too loud or too quiet | Move the **Music volume** slider on 3 · Video, then build the final video again. |

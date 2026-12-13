@@ -26,7 +26,7 @@ def test_changing_words_makes_only_that_scene_out_of_date(projects):
         for f in ("voice.wav", "picture.png", "scene.mp4"):
             (d / f).write_bytes(b"x")
         s["_done"] = {"voice": pipeline.voice_key(p, s), "picture": pipeline.picture_key(p, s),
-                      "render": pipeline.render_key(p, s, i)}
+                      "render": pipeline.render_key(p, s)}
     store.save(slug, p)
     assert {x["voice"] for x in pipeline.status(slug, p)} == {"ok"}
 
@@ -42,6 +42,16 @@ def test_changing_the_style_redoes_every_picture(projects):
     before = [pipeline.picture_key(p, s) for s in p["scenes"]]
     p["style"] = "pencil sketch"
     assert all(a != pipeline.picture_key(p, s) for a, s in zip(before, p["scenes"]))
+
+
+def test_deleting_or_moving_a_scene_keeps_the_others_rendered(projects):
+    slug = make(projects)
+    p = store.load(slug)
+    keys = {s["id"]: pipeline.render_key(p, s) for s in p["scenes"]}
+    p["scenes"].insert(0, store.new_scene(p, {"title": "New", "narration": "First!"}))
+    p["scenes"].reverse()
+    p["scenes"] = [s for s in p["scenes"] if s["id"] != "s001"]
+    assert pipeline.render_key(p, store.find_scene(p, "s002")) == keys["s002"]
 
 
 def test_scene_ids_are_never_reused(projects):

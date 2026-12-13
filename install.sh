@@ -19,6 +19,9 @@ echo "  This takes 15–40 minutes the first time, mostly downloading. Keep the 
 bold "1/7  Checking this Mac"
 [ "$(uname)" = "Darwin" ] || fail "StoryReel runs on macOS only."
 [ "$(uname -m)" = "arm64" ] || fail "This Mac has an Intel chip. StoryReel needs Apple Silicon (M1 or newer)."
+if ! command -v brew >/dev/null 2>&1 && [ ! -x /opt/homebrew/bin/brew ] && ! id -Gn | grep -qw admin; then
+  fail "This Mac account isn't an administrator, so it can't install Homebrew. Ask whoever manages this Mac (see docs/INSTALL.md, Step 0)."
+fi
 MEM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
 ok "macOS on Apple Silicon, ${MEM_GB} GB memory"
 [ "$MEM_GB" -lt 16 ] && warn "Less than 16 GB memory: things will be slow. In Settings, pick a small writing model (llama3.2)."
@@ -57,7 +60,9 @@ install_app() {  # $1 app name in /Applications, $2 brew cask, $3 website
 install_app "Ollama" "ollama-app" "https://ollama.com/download"
 install_app "Draw Things" "draw-things" "https://drawthings.ai"
 if [ ! -d "/Applications/VoiceStudio.app" ]; then
+  # VoiceStudio comes from its maker's own Homebrew "tap"; Homebrew asks us to trust it first
   brew tap debpalash/tap >/dev/null 2>&1
+  brew trust --cask debpalash/tap/voicestudio >/dev/null 2>&1
 fi
 install_app "VoiceStudio" "debpalash/tap/voicestudio" "https://github.com/debpalash/voicestudio/releases"
 
@@ -72,7 +77,8 @@ ok "Python packages installed in .venv"
 bold "6/7  HyperFrames (turns each scene into video)"
 npm install --silent --no-fund --no-audit || fail "npm install failed. See docs/TROUBLESHOOTING.md"
 ./node_modules/.bin/hyperframes telemetry disable >/dev/null 2>&1
-ok "HyperFrames installed (usage reporting switched off)"
+./node_modules/.bin/hyperframes browser ensure >/dev/null 2>&1 || fail "Couldn't download the Chrome that HyperFrames records with. Check Wi-Fi and run ./install.sh again."
+ok "HyperFrames installed, with its own Chrome (usage reporting switched off)"
 
 # ---------------------------------------------------------------- 7. the writing model
 bold "7/7  The writing model ($MODEL, about 5 GB)"
