@@ -22,6 +22,7 @@ const LOOKS = [
   ["Old engraving", "antique engraving, sepia ink on aged parchment, fine cross-hatching, museum print"],
   ["Sci-fi", "cinematic science-fiction concept art, glowing lights, deep blues and purples, epic scale"],
   ["Chalkboard", "white chalk drawing on a dark green chalkboard, simple hand-drawn shapes, classroom feel"],
+  ["Golden storybook", "flat vector illustration, simple rounded shapes, thick dark brown outlines, flat gold, ochre and ink colors, plain cream paper background, no border, no frame, one centered subject, lots of empty space, no texture, no shading"],
 ];
 // A video style sets the look of the pictures AND how the video moves: camera, captions, and the change between scenes.
 const VIDEO_STYLES = [
@@ -36,21 +37,22 @@ const VIDEO_STYLES = [
   ["Retro game", "Pixel art", { motion: "still", captions: "bold", transition: "cut" }],
   ["Clay animation", "Clay animation", { motion: "gentle", captions: "bold", transition: "fade" }],
   ["Chalk lesson", "Chalkboard", { motion: "still", captions: "classic", transition: "fade" }],
+  ["Golden Lion", "Golden storybook", { motion: "animated", captions: "paper", transition: "dip-paper" }],
   ["Animated storybook", "Storybook", { motion: "animated", captions: "classic", transition: "fade" }],
 ];
 const MOTION_NAMES = { gentle: "Gentle zoom", lively: "Lively zoom and pan", still: "Still (no movement)" };
 // The three ways a video can move. "camera" covers the three camera moves above.
 const MOVES = [
   ["camera", "📷 Camera moves", "The picture stays still; the camera glides over it, like a documentary.", "fast"],
-  ["animated", "✏️ Simple animation", "The picture opens like a page, the camera looks around as the narrator talks, and words draw themselves in.", "fast"],
+  ["animated", "✏️ Simple animation", "Like the Golden Lion: each picture draws itself in ink, the colour fills in, light sweeps across it, and words write themselves in. Looks best with the Golden storybook pictures.", "fast"],
   ["ai", "🎞 AI video", "A video model in Draw Things makes the picture itself move. About 20 minutes per scene on a 16 GB Mac, so use it for a few important scenes.", "slow"],
 ];
 const moveOf = (motion) => (motion === "animated" || motion === "ai" ? motion : "camera");
 const MOVE_SHORT = { camera: "camera moves", animated: "simple animation", ai: "AI video" };
 let lastCamera = "gentle";   // remembered so switching away from camera moves and back keeps the choice
 let videoModel = "";         // from Settings; AI video needs one
-const CAPTION_NAMES = { classic: "Classic (white)", bold: "Bold cartoon (yellow, pops in)", marker: "Marker (dark on white)", typewriter: "Typewriter (old film)", none: "No captions" };
-const TRANSITION_NAMES = { fade: "Fade through black", "dip-white": "Fade through white", cut: "Straight cut" };
+const CAPTION_NAMES = { classic: "Classic (white)", bold: "Bold cartoon (yellow, pops in)", marker: "Marker (dark on white)", paper: "Paper (dark on cream, Golden Lion)", typewriter: "Typewriter (old film)", none: "No captions" };
+const TRANSITION_NAMES = { fade: "Fade through black", "dip-white": "Fade through white", "dip-paper": "Fade through cream paper", cut: "Straight cut" };
 const choice = (id, names, current) => `<select id="${id}">` +
   Object.entries(names).map(([k, n]) => `<option value="${k}" ${k === current ? "selected" : ""}>${esc(n)}</option>`).join("") + "</select>";
 

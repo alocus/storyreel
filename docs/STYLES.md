@@ -30,12 +30,13 @@ Pick one from **Pick a video style**. It sets the picture look and the three mov
 | **Retro game** | 16-bit pixel art | still | bold | cut |
 | **Clay animation** | clay figures on a tiny set | gentle | bold | fade |
 | **Chalk lesson** | chalk drawings on a chalkboard | still | classic | fade |
+| **Golden Lion** | flat gold-and-ink drawings on cream paper, like the Golden Lion video | simple animation | paper (dark on cream) | fade through cream paper |
 | **Animated storybook** | warm storybook illustrations | simple animation | classic white | fade through black |
 
 Then fine-tune with the menus next to it:
 
-- **Captions.** *Classic* is white text with a shadow. *Bold cartoon* is big, yellow and pops in. *Marker* is dark text on a white card, which reads well on light pictures. *Typewriter* looks like an old film. *No captions* is for when the pictures say it all (but remember many people watch with the sound off).
-- **Between scenes.** *Fade through black* is calm and serious. *Fade through white* is light and friendly, and good on white backgrounds. *Straight cut* is fast and punchy.
+- **Captions.** *Classic* is white text with a shadow. *Bold cartoon* is big, yellow and pops in. *Marker* is dark text on a white card, which reads well on light pictures. *Typewriter* looks like an old film. *Paper* is dark serif text on a cream label, as in the Golden Lion video. *No captions* is for when the pictures say it all (but remember many people watch with the sound off).
+- **Between scenes.** *Fade through black* is calm and serious. *Fade through white* is light and friendly, and good on white backgrounds. *Fade through cream paper* goes with the Golden storybook pictures, so the change between scenes feels like turning a page. *Straight cut* is fast and punchy.
 
 ### 🎞 Motion: how the pictures move
 
@@ -44,10 +45,12 @@ Three choices, as three boxes under the video style. Pick one for the whole vide
 | Motion | What you see | Speed |
 |---|---|---|
 | 📷 **Camera moves** | The picture stays still and the camera glides over it, like a documentary. Pick *Gentle zoom* (calm), *Lively zoom and pan* (energetic) or *Still* (for drawings people should read). | fast |
-| ✏️ **Simple animation** | Drawn in code, like the Golden Lion videos: the picture opens like a page, the camera looks at a different part each time the narrator starts a new sentence, the heading's words come in one by one over a hand-drawn underline, and title cards get drawn shapes. | fast |
+| ✏️ **Simple animation** | Moves the way the Golden Lion video does: each picture first appears as an ink outline on cream paper, then its colour fills in from the top down; a band of light sweeps across it now and then as the narrator speaks, and the camera pushes in very slowly. The heading's words come in one by one over a hand-drawn underline, and title cards get drawn shapes. Looks most like the lion with the **Golden Lion** video style (or the *Golden storybook* look). A dark picture, like a night sky, has no clear lines to draw, so it fades in instead. | fast |
 | 🎞 **AI video** | A video model in Draw Things makes the picture itself move: wings flap, water flows. The clip (about 1.4 s) plays forwards then backwards, so it loops smoothly through the scene. | slow: about 20 minutes per scene on a 16 GB Mac |
 
 All three work with every look, narrator, caption and between-scenes choice.
+
+**Can I mix?** Yes, scene by scene, for motion: set the video to one choice and give any scene its own on its card's **Motion:** row (say, simple animation everywhere and AI video on the opening scene). The picture look, captions and change between scenes are for the whole video.
 
 - **AI video needs a video model.** Download one in Draw Things, then choose it in **⚙ Settings → Video model**. Until then the AI video box is greyed out. On a 16 GB Mac, use **SkyReels v2 I2V 1.3B 540p**: "I2V" means it animates a picture. (Wan 2.2 5B can't start from your picture in Draw Things.)
 - **AI video needs a picture from the illustrator.** A scene with your own picture or a title card gets the simple animation instead.
@@ -57,7 +60,7 @@ All three work with every look, narrator, caption and between-scenes choice.
 
 Changing motion (except AI video), captions or between-scenes only **re-renders** the scenes, which is fast (10–30 s each). The voices and pictures stay.
 
-> **Can the characters act out the story?** Not automatically. Simple animation is the same pattern for every scene, and AI video moves what's in the picture without knowing the story. Videos where the drawings act out the meaning (a lion turning to gold on a given word) need each scene's animation written by hand.
+> **Can the characters act out the story?** Not automatically. Simple animation has the Golden Lion's look and the way its drawings draw in and fill with colour, but it is the same pattern for every scene, and AI video moves what's in the picture without knowing the story. Videos where the drawings act out the meaning (a lion turning to gold on a given word) need each scene's animation written by hand.
 
 ---
 

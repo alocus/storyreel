@@ -18,6 +18,7 @@ from . import llm, pictures, scene_html, store, voice
 from .config import GSAP, HYPERFRAMES, WIDTH, HEIGHT, settings
 
 LAYOUT_VERSION = 2
+ANIMATION_VERSION = 2   # in the render key of simple-animation scenes only: 2 = drawn the Golden Lion way
 SILENT_SCENE = 3.0
 
 
@@ -75,9 +76,10 @@ def render_key(p: dict, s: dict) -> str:
     # extras only when used, so scenes with no motion of their own keep their old keys (no re-render for everyone)
     own = [own_motion(s)] if own_motion(s) else []
     clip = [animate_key(p, s)] if animates(p, s) else []
+    drawn = [("animation", ANIMATION_VERSION)] if scene_motion(p, s) == "animated" else []
     return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
                              s["title"], s["onscreen"], variant(s),
-                             scene_html.video_settings(p), *own, *clip)
+                             scene_html.video_settings(p), *own, *clip, *drawn)
 
 
 def status(slug: str, p: dict) -> list:
@@ -211,9 +213,11 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
         shutil.copy(d / "clip.mp4", build / "assets" / "clip.mp4")
     elif has_picture:
         shutil.copy(d / "picture.png", build / "assets" / "picture.png")
+    line = (motion == "animated" and has_picture and not has_clip
+            and pictures.outline(d / "picture.png", build / "assets" / "picture-line.png"))
     seconds = voice.duration(d / "voice.wav")
     page = scene_html.build(s, variant(s), seconds, has_picture, bool(s["narration"].strip()),
-                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip)
+                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip, line=line)
     (build / "index.html").write_text(page, encoding="utf-8")
     (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
     (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))

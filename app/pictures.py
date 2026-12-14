@@ -52,6 +52,53 @@ def draw(picture: str, style: str, seed: int, out: Path) -> None:
     out.write_bytes(base64.b64decode(images[0]))
 
 
+OUTLINE_INK, OUTLINE_PAPER = (107, 90, 67), (243, 234, 211)
+
+
+OUTLINE_MAX_DARK = 0.25   # a picture darker than this (a night sky, a deep forest) has no clear lines to draw
+
+
+def outline(picture: Path, out: Path) -> bool:
+    """The picture as an ink drawing on paper, for the simple animation to draw in before the colour fills
+    it (like the Golden Lion's outline). Dark lines stay as ink and the edges of shapes are traced, so it works
+    for flat drawings and paintings alike. Made with ffmpeg, so it needs nothing extra installed.
+    The paper is the picture's own background when that is pale (a drawing on cream or white), so no seam
+    shows where the colour is filling in; otherwise it is cream.
+    Returns False (and makes nothing) for a dark picture: its outline would be a blob, so it fades in instead."""
+    if _dark_share(picture) > OUTLINE_MAX_DARK:
+        return False
+    paper = _paper(picture)
+    tint = ":".join(f"{c}='{p}-val*({p}-{k})/255'" for c, p, k in zip("rgb", paper, OUTLINE_INK))
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(picture), "-filter_complex",
+                    "[0]format=gray,split[a][b];[a]lut=y='if(lt(val,100),255,0)'[dark];"
+                    "[b]gblur=sigma=1.2,edgedetect=low=0.08:high=0.22,format=gray[edge];"
+                    f"[dark][edge]blend=all_mode=lighten,format=rgb24,lutrgb={tint}", str(out)],
+                   check=True, capture_output=True)
+    return True
+
+
+def _average(path: Path, filters: str, channels: int) -> tuple:
+    """The average of each channel after ffmpeg filters. ffmpeg shrinks the image to 64×36 and Python averages
+    those (shrinking straight to one pixel is not a true average on a big picture)."""
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-frames:v", "1", "-vf",
+                          f"{filters}scale=64:36:flags=area", "-f", "rawvideo",
+                          "-pix_fmt", "gray" if channels == 1 else "rgb24", "-"], capture_output=True).stdout
+    n = len(raw) // channels
+    return tuple(sum(raw[c::channels]) / n for c in range(channels)) if n else ()
+
+
+def _dark_share(picture: Path) -> float:
+    """How much of the picture is dark enough to become ink (0 to 1)."""
+    v = _average(picture, "format=gray,lut=y='if(lt(val,100),255,0)',", 1)
+    return v[0] / 255 if v else 0.0
+
+
+def _paper(picture: Path) -> tuple:
+    """The colour along the picture's top edge if it is pale and plain (a drawing's background), else cream."""
+    rgb = tuple(round(c) for c in _average(picture, "crop=iw:ih/40:0:0,", 3))
+    return rgb if len(rgb) == 3 and min(rgb) >= 200 and max(rgb) - min(rgb) <= 45 else OUTLINE_PAPER
+
+
 ANIMATE_FRAMES = 33   # about 1.4 seconds at 24 frames a second (played forwards then back); longer clips take far longer
 ANIMATE_FPS = 24
 ANIMATE_WIDTH, ANIMATE_HEIGHT = 896, 512   # small (multiples of 64); the scene page scales the clip to fill the frame
@@ -119,11 +166,11 @@ def _fit(picture: Path, out: Path) -> Path:
 
 
 def _mean_rgb(path: Path) -> tuple:
-    """The average red, green and blue of an image (or a video's first frame): ffmpeg shrinks it to one pixel."""
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-frames:v", "1", "-vf",
-                          "scale=1:1:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                         capture_output=True, check=True).stdout
-    return tuple(raw[:3])
+    """The average red, green and blue of an image (or a video's first frame)."""
+    rgb = _average(path, "", 3)
+    if not rgb:
+        raise ValueError(f"couldn't read {path.name}")
+    return rgb
 
 
 def _color_gains(picture: Path, clip: Path) -> tuple:
