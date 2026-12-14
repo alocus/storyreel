@@ -102,3 +102,4 @@ button.danger { color: var(--bad); }
 .speed.fast { background: #16302a; color: var(--ok); } .speed.slow { background: #3a2e12; color: var(--warn); }
 .movedesc { font-size: 13px; line-height: 1.4; }
 .movesub select { width: auto; }
+.castrow { margin-top: 6px; }

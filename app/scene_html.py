@@ -20,6 +20,7 @@ import html
 import re
 
 from . import acting as acting_mod
+from . import cast as cast_mod
 from .config import FPS, HEIGHT, WIDTH
 
 LEAD = 0.4          # seconds of picture before the narrator starts
@@ -67,6 +68,8 @@ ACTED = "acted"      # acted-out animation: the simple animation, plus the subje
 AI = "ai"            # AI video: a video model makes the picture itself move (assets/clip.mp4)
 SCENE_MOTIONS = ("camera", ANIMATED, ACTED, AI)   # what a scene can pick for itself; "" means the same as the video
 
+# the name in front of a character's caption, in a colour of its own (readable on the dark and the light captions)
+SPEAKER_COLOURS = ["#E8A33D", "#4FA3D9", "#D9605A", "#6DBB63", "#B07CD8", "#D98AB8"]
 PAPER = "#F3EAD3"   # the cream page of the Golden Lion look
 INK = "#2A2119"
 TRANSITIONS = {"fade": "#000", "dip-white": "#fff", "dip-paper": PAPER, "cut": None}
@@ -123,6 +126,16 @@ def caption_groups(text: str) -> list:
         else:
             out.append(" ".join(cur))
     return out
+
+
+def spoken_groups(narration: str, names: list) -> list:
+    """[(who, caption group)] for the whole scene: each speaker's turn split into caption groups on its own,
+    so no caption holds two speakers or a character's name. A scene with only the narrator gives the same
+    groups as caption_groups(narration)."""
+    turns = cast_mod.lines(narration, names)
+    if not any(who != cast_mod.NARRATOR for who, _ in turns):
+        return [(cast_mod.NARRATOR, g) for g in caption_groups(narration)]
+    return [(who, g) for who, text in turns for g in caption_groups(text)]
 
 
 def caption_times(groups: list, start: float, end: float) -> list:
@@ -218,13 +231,17 @@ if (hw.length) {{
 
 
 def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, has_voice: bool,
-          video: dict | None = None, clip: bool = False, line: bool = False, acting: dict | None = None) -> str:
+          video: dict | None = None, clip: bool = False, line: bool = False, acting: dict | None = None,
+          turns: list | None = None) -> str:
     """variant (0-3) picks the direction of the camera move, so neighbouring scenes don't all move alike.
     clip=True plays the scene's own short video (assets/clip.mp4, from a video model) instead of the still
     picture; the clip already moves, so the camera move is switched off.
     line=True: assets/picture-line.png (the picture as an ink outline) is there for the simple animation.
     acting: for the acted-out animation, {"info": what acting.cut() returned, "plan": the moves}; the cut-out
-    pieces and plate are in assets/. Without it (or without a picture) the scene gets the simple animation."""
+    pieces and plate are in assets/. Without it (or without a picture) the scene gets the simple animation.
+    turns: for a scene where characters speak, the recorded turns [{"who", "text", "start", "seconds", "n"}]
+    (start in seconds into the recording, n the speaker's number for the caption colour): each caption is
+    timed inside its own turn and a character's captions show the name."""
     e = lambda s: html.escape(s or "", quote=True)
     video = {**VIDEO_DEFAULTS, **(video or {})}
     if video["motion"] == AI and not clip:      # no clip (yet): the simple animation stands in
@@ -234,11 +251,22 @@ def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, ha
         video["motion"] = ANIMATED
     acted = video["motion"] == ACTED
     animated = video["motion"] in (ANIMATED, ACTED)
-    spoken = caption_groups(scene.get("narration", "")) if has_voice else []
-    spoken_times = caption_times(spoken, LEAD, LEAD + voice_seconds)
+    if turns and has_voice:
+        spoken, spoken_times, who = [], [], []
+        for t in turns:
+            g = caption_groups(t["text"])
+            spoken += g
+            spoken_times += caption_times(g, LEAD + t["start"], LEAD + t["start"] + t["seconds"])
+            who += [(t.get("n", 0), t["who"])] * len(g)
+    else:
+        spoken = caption_groups(scene.get("narration", "")) if has_voice else []
+        spoken_times = caption_times(spoken, LEAD, LEAD + voice_seconds)
+        who = [(0, "")] * len(spoken)
     groups = spoken if video["captions"] != "none" else []
+    name = lambda n, w: f'<b class="who who{(n - 1) % len(SPEAKER_COLOURS) + 1}">{e(w)}</b> ' if n else ""
     caps = "".join(
-        f'<div id="cap{i}" class="clip cap" data-start="{s}" data-duration="{d}" data-track-index="3"><span>{e(g)}</span></div>'
+        f'<div id="cap{i}" class="clip cap" data-start="{s}" data-duration="{d}" data-track-index="3">'
+        f'<span>{name(*who[i])}{e(g)}</span></div>'
         for i, (g, (s, d)) in enumerate(zip(groups, spoken_times)))
     if clip:
         backdrop = (f'<video id="bg" class="clip" src="assets/clip.mp4" data-start="0" data-duration="{total}" '
@@ -314,6 +342,8 @@ html, body {{ width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden; background
 #plate {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
 .pc {{ position: absolute; }}
 .act, .idle {{ display: block; width: 100%; height: 100%; transform-origin: 50% 100%; }}
+{"".join(f".who{i + 1} {{ color: {c}; }}" for i, c in enumerate(SPEAKER_COLOURS))}
+.who {{ font-weight: 800; margin-right: .2em; }}
 #doodles {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
 .uline {{ display: block; width: 620px; height: 29px; margin: 12px auto 0; overflow: visible; }}
 .w {{ display: inline-block; }}

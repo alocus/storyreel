@@ -57,3 +57,11 @@ def test_scene_look_is_saved(projects):
     assert p["scenes"][0]["style"] == "flat gold drawing"
     p = client.put(f"/api/projects/{slug}", json={"scenes": [{"id": a, "style": ""}]}).json()
     assert p["scenes"][0]["style"] == ""
+
+
+def test_the_cast_is_saved_safely(projects):
+    slug = client.post("/api/projects", json={"title": "Talk", "idea": "lions", "minutes": 1}).json()["slug"]
+    assert client.get(f"/api/projects/{slug}").json()["cast"] == []
+    p = client.put(f"/api/projects/{slug}", json={"cast": [
+        {"name": "Learner:", "describe": "female, teenager", "seed": 11, "extra": "dropped"}, {"name": "learner"}]}).json()
+    assert p["cast"] == [{"name": "Learner", "profile_id": "", "describe": "female, teenager", "seed": 11}]

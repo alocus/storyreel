@@ -21,7 +21,7 @@ KINDS = {
     "render": lambda j: pipeline.do_render(j["project"], j["scene"], j, force=True),
     "final": lambda j: pipeline.do_final(j["project"], j),
     "make_all": lambda j: pipeline.do_make_all(j["project"], j),
-    "try_voice": lambda j: pipeline.do_try_voice(j["project"], j),
+    "try_voice": lambda j: pipeline.do_try_voice(j["project"], j, j.get("instruction", "")),   # instruction: who
     "restyle_pictures": lambda j: pipeline.do_restyle_pictures(j["project"], j),
 }
 

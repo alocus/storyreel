@@ -140,8 +140,10 @@ def schema(count: int) -> dict:
         "required": ["line", "word", "who", "move"]}}}, "required": ["moves"]}
 
 
-def prompt(narration_lines: list, picture: str, pieces: list) -> str:
-    lines = "\n".join(f"{i + 1}. {g}" for i, g in enumerate(narration_lines))
+def prompt(narration_lines: list, picture: str, pieces: list, speakers: list | None = None) -> str:
+    """speakers: who says each line ("" for the narrator), when characters speak in the scene."""
+    said = [f"({w} says) " if w else "" for w in speakers] if speakers else [""] * len(narration_lines)
+    lines = "\n".join(f"{i + 1}. {said[i]}{g}" for i, g in enumerate(narration_lines))
     moves = "\n".join(f"- {name}: {meaning}" for name, (meaning, _) in MOVES.items())
     who = "\n".join(describe(pieces))
     return f"""We are animating one scene of a narrated video, like a picture book that comes to life.
@@ -161,6 +163,7 @@ Choose how the things in the picture act out what the narrator says. For each li
 - move: one of these
 {moves}
 
+When a line says who speaks it, the one speaking is usually the one who moves.
 Give a move for most lines, and use different moves, so the scene stays lively. Pick moves that fit the
 meaning (a happy word gets a hop, a scary one a shake or a shrink). Answer with the JSON asked for."""
 

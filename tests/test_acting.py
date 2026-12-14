@@ -89,7 +89,7 @@ def make(projects, motion="acted"):
 def test_helper_plan_is_kept_and_marked_done(projects, monkeypatch):
     slug, sid = make(projects)
     monkeypatch.setattr(acting, "cut", lambda pic, out: (out.mkdir(parents=True, exist_ok=True), INFO)[1])
-    monkeypatch.setattr(llm, "plan_acting", lambda s, lines, pieces: [{"line": 1, "word": "lands", "who": "p2", "move": "squash"}])
+    monkeypatch.setattr(llm, "plan_acting", lambda s, lines, pieces, speakers=None: [{"line": 1, "word": "lands", "who": "p2", "move": "squash"}])
     pipeline.do_act(slug, sid)
     s = store.find_scene(store.load(slug), sid)
     assert s["_acting"]["plan"][0]["move"] == "squash" and s["_done"]["act"] == pipeline.act_key(store.load(slug), s)
@@ -109,7 +109,7 @@ def test_without_the_helper_a_standard_plan_is_used_and_asked_again_later(projec
     before = pipeline.render_key(p, s)
     cuts = []
     monkeypatch.setattr(acting, "cut", lambda pic, out: cuts.append(1) or INFO)
-    monkeypatch.setattr(llm, "plan_acting", lambda s, lines, pieces: [{"line": 2, "word": "burst", "who": "all", "move": "wiggle"}])
+    monkeypatch.setattr(llm, "plan_acting", lambda s, lines, pieces, speakers=None: [{"line": 2, "word": "burst", "who": "all", "move": "wiggle"}])
     pipeline.do_act(slug, sid)
     p = store.load(slug)
     s = store.find_scene(p, sid)

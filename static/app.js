@@ -175,7 +175,7 @@ async function save(part) {
   if (part === "project") Object.assign(body, { title: P.title, idea: P.idea, audience: P.audience, minutes: P.minutes, language: P.language, tone: P.tone });
   if (part === "storyline") body.storyline = P.storyline;
   if (part === "scenes") body.scenes = P.scenes.map((s) => ({ id: s.id, title: s.title, narration: s.narration, picture: s.picture, onscreen: s.onscreen, picture_mode: s.picture_mode, motion: s.motion || "", style: s.style || "" }));
-  if (part === "look") Object.assign(body, { style: P.style, voice: P.voice, music_volume: P.music_volume, video: P.video });
+  if (part === "look") Object.assign(body, { style: P.style, voice: P.voice, music_volume: P.music_volume, video: P.video, cast: P.cast || [] });
   const fresh = await api("PUT", `/api/projects/${P.slug}`, body);
   P.status = fresh.status;
   P.scenes.forEach((s, i) => { s._done = fresh.scenes[i]?._done; });
@@ -206,7 +206,7 @@ async function job(kind, extra = {}) {
 // Which job kinds each button starts (a button can also start a job for one scene).
 const JOBS_OF_ACT = {
   storyline: ["storyline"], "storyline-edit": ["storyline"], script: ["script"], make_all: ["make_all"],
-  try_voice: ["try_voice"], restyle_pictures: ["restyle_pictures"], final: ["final"],
+  try_voice: ["try_voice"], "try-character": ["try_voice"], restyle_pictures: ["restyle_pictures"], final: ["final"],
   voice: ["voice"], "retake-voice": ["voice"], picture: ["picture"], "retake-picture": ["picture"],
   render: ["render"], edit: ["edit_scene"], animate: ["animate"],
 };
@@ -407,6 +407,7 @@ async function renderScenes() {
       <div class="bar"><span id="voiceHeard" class="mut small"></span></div>
       <div class="bar"><button class="small" data-act="try_voice">▶ Hear this voice</button>
         ${P.voice_try ? `<audio controls src="${P.voice_try}" style="height:32px"></audio>` : ""}</div>
+      ${castSection()}
       <h3>🎬 Video style</h3>
       <div class="row">
         <label style="flex:0 0 220px">Pick a video style<select id="videoStylePick"><option value="">Pick a style…</option>
@@ -455,7 +456,7 @@ async function renderScenes() {
             <button class="small" data-act="down" data-sid="${s.id}" title="Move down">↓</button>
             <button class="small danger" data-act="del" data-sid="${s.id}" title="Delete scene">✕</button></div>
           <div class="chips" id="chips-${s.id}">${chips(st)}</div>
-          <label>🎙 Narration: what the narrator says <span class="mut" id="wc-${s.id}">(${words(s.narration)} words, ~${Math.round(estSeconds(s.narration))} s)</span>
+          <label>🎙 Narration: what the narrator says${(P.cast || []).length ? ` <span class="mut small">(a line starting with a name, like “${esc(P.cast[0].name)}: …”, is that character’s)</span>` : ""} <span class="mut" id="wc-${s.id}">(${words(s.narration)} words, ~${Math.round(estSeconds(s.narration))} s)</span>
             <textarea data-sid="${s.id}" data-k="narration" rows="3">${esc(s.narration)}</textarea></label>
           <label>🎨 Picture: describe the image
             <textarea data-sid="${s.id}" data-k="picture" rows="2" ${s.picture_mode !== "ai" ? "disabled" : ""}>${esc(s.picture)}</textarea></label>
@@ -490,6 +491,52 @@ async function renderScenes() {
   if (pick) {
     pick.innerHTML += voices.map((x) => `<option value="${esc(x.id)}" ${P.voice.profile_id === x.id ? "selected" : ""}>${esc(x.name)}${x.language ? ` (${esc(x.language)})` : ""}</option>`).join("");
   }
+  $$(".castVoice").forEach((sel) => {
+    const c = (P.cast || [])[+sel.dataset.ci];
+    sel.innerHTML += voices.map((x) => `<option value="${esc(x.id)}" ${c && c.profile_id === x.id ? "selected" : ""}>${esc(x.name)}${x.language ? ` (${esc(x.language)})` : ""}</option>`).join("");
+  });
+}
+
+// ---------- characters: other voices, named in the narration ----------
+
+// Names written before a colon at the start of a narration line that aren't in the cast yet, e.g. "Casey" in
+// "Casey: Look out!", so they can be added with one click. Only names used in at least one scene.
+function unknownSpeakers() {
+  const known = new Set([...(P.cast || []).map((c) => c.name.toLowerCase()), "narrator"]);
+  const found = new Map();
+  for (const s of P.scenes) {
+    for (const line of (s.narration || "").split("\n")) {
+      const m = line.match(/^\s*([A-Z\u4e00-\u9fff][\w\u4e00-\u9fff' .-]{0,20}?)\s*[:：]\s*\S/u);
+      if (m && !known.has(m[1].toLowerCase()) && m[1].split(" ").length <= 3) found.set(m[1].toLowerCase(), m[1]);
+    }
+  }
+  return [...found.values()];
+}
+
+// A new character gets a ready-made voice that nobody else in the video has yet, so it sounds different.
+function freshVoice() {
+  const used = new Set([P.voice.describe, ...(P.cast || []).map((c) => c.describe)]);
+  return (NARRATORS.find(([, d]) => !used.has(d)) || NARRATORS[0])[1];
+}
+
+function castSection() {
+  const cast = P.cast || [];
+  const unknown = unknownSpeakers();
+  return `<h3>🗣 Characters: other voices</h3>
+    <p class="mut small">Give a character a voice, then in a scene's narration start a line with their name and a colon:
+      <code>Casey: Look out!</code> That line is spoken in Casey's voice; lines without a name are the narrator's.
+      With characters here, ✍️ the writing helper also writes them lines.</p>
+    ${cast.map((c, i) => `<div class="row castrow">
+      <label style="flex:0 0 150px">Name<input data-ci="${i}" data-ck="name" value="${esc(c.name)}"></label>
+      <label style="flex:0 0 200px">Saved voice<select class="castVoice" data-ci="${i}" data-ck="profile_id"><option value="">None: describe one →</option></select></label>
+      <label style="flex:0 0 200px">Pick a voice<select data-ci="${i}" data-ck="preset" ${c.profile_id ? "disabled" : ""}>${presetOptions(NARRATORS, c.describe, "Pick a voice…")}</select></label>
+      <label>…or describe it<input data-ci="${i}" data-ck="describe" value="${esc(c.describe)}" ${c.profile_id ? "disabled" : ""}></label>
+      <div class="bar" style="align-self:end"><button class="small" data-act="try-character" data-ci="${i}">▶ Hear</button>
+        <button class="small danger" data-act="del-character" data-ci="${i}" title="Remove this character">✕</button></div>
+    </div>`).join("")}
+    <div class="bar"><button class="small" data-act="add-character">+ Add a character</button>
+      ${unknown.length ? `<span class="mut small">Speaking in your scenes without a voice yet:</span>
+        ${unknown.map((n) => `<button class="small" data-act="add-character" data-name="${esc(n)}">+ ${esc(n)}</button>`).join("")}` : ""}</div>`;
 }
 
 let heardTimer = null;
@@ -514,6 +561,10 @@ $("#tab-scenes").addEventListener("input", (e) => {
     saveSoon("scenes");
   }
   if (t.id === "voiceDescribe") { P.voice.describe = t.value; saveSoon("look"); showVoiceHeard(); }
+  if (t.dataset.ci !== undefined && ["name", "describe"].includes(t.dataset.ck)) {
+    P.cast[+t.dataset.ci][t.dataset.ck] = t.value;
+    saveSoon("look");
+  }
   if (t.id === "voiceSpeed") { P.voice.speed = parseFloat(t.value) || 1; saveSoon("look"); }
   if (t.id === "styleBox") { P.style = t.value; saveSoon("look"); }
 });
@@ -521,6 +572,10 @@ $("#tab-scenes").addEventListener("input", (e) => {
 $("#tab-scenes").addEventListener("change", async (e) => {
   const t = e.target;
   if (t.id === "voicePick") { P.voice.profile_id = t.value; await save("look"); renderScenes(); }
+  if (t.dataset.ci !== undefined && t.dataset.ck === "profile_id") { P.cast[+t.dataset.ci].profile_id = t.value; await save("look"); renderScenes(); }
+  if (t.dataset.ci !== undefined && t.dataset.ck === "preset" && t.value) {
+    P.cast[+t.dataset.ci].describe = t.value; await save("look"); renderScenes();
+  }
   if (t.id === "narratorPick" && t.value) { P.voice.describe = t.value; $("#voiceDescribe").value = t.value; await save("look"); showVoiceHeard(); }
   if (t.id === "videoStylePick" && t.value) {
     const [, look, video] = VIDEO_STYLES.find(([n]) => n === t.value);
@@ -578,6 +633,19 @@ $("#tab-scenes").addEventListener("click", async (e) => {
   const idx = P.scenes.findIndex((s) => s.id === sid);
   if (a === "make_all") return job("make_all");
   if (a === "try_voice") return job("try_voice");
+  if (a === "try-character") { await flushSaves(); return job("try_voice", { instruction: P.cast[+e.target.dataset.ci].name }); }
+  if (a === "add-character") {
+    P.cast = P.cast || [];
+    const name = e.target.dataset.name || `Character ${P.cast.length + 1}`;
+    P.cast.push({ name, profile_id: "", describe: freshVoice(), seed: 11 + 10 * P.cast.length });
+    await save("look"); await reloadProject(); return renderScenes();
+  }
+  if (a === "del-character") {
+    const c = P.cast[+e.target.dataset.ci];
+    if (!confirm(`Remove ${c.name}? Their lines will be read by the narrator.`)) return;
+    P.cast.splice(+e.target.dataset.ci, 1);
+    await save("look"); await reloadProject(); return renderScenes();
+  }
   if (a === "restyle_pictures") return job("restyle_pictures");
   if (["voice", "picture", "render", "animate"].includes(a)) return job(a, { scene: sid });
   if (a === "retake-voice" || a === "retake-picture") {

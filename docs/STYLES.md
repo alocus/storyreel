@@ -134,6 +134,29 @@ Click **▶ Hear this voice** to hear a sample before recording everything. It t
 
 **Want a voice that's really yours?** Record yourself in VoiceStudio to make a saved voice, then pick it under **Saved voice**. Only clone your own voice, or someone's who said yes.
 
+### 🗣 Characters: more than one voice
+
+A story can have people who talk, like the narrator and the curious learner in the Golden Lion video. Under the narrator, click **+ Add a character**, give them a name (e.g. *Casey*) and a voice, the same way as the narrator. A new character starts with a ready-made voice nobody else in the video has; click **▶ Hear** to try it.
+
+Then, in a scene's narration, start a line with the character's name and a colon:
+
+```
+The frisbee lands in Casey's hair.
+Alex: Wow, that was close!
+Casey: You're lucky I ducked!
+They laugh and run on.
+```
+
+Lines without a name are the narrator's. Each speaker's lines are recorded in their own voice and joined, with a short pause when the speaker changes. Each character's captions show their name in a colour of their own.
+
+Good to know:
+- **Only names in your cast count.** "Remember: bees can't see red" stays narration. If you write a name the cast doesn't have yet, a **+ Casey** button appears next to *+ Add a character*.
+- **The writing helper writes for them too.** With characters in the cast, ✍️ *Write the script* and *Change it* give them lines, e.g. ask a scene to *"make Alex and Casey talk about the frisbee"*.
+- **Changing a character's voice re-records only the scenes where they speak.** Scenes with only the narrator are never re-recorded because of characters.
+- **Renaming a character** doesn't change the names already written in the narration. Change those too, or those lines go back to the narrator.
+- With 🎭 **acted-out animation**, the character who is speaking is usually the one who moves.
+- **For the steadiest voices**, make each character a saved voice in VoiceStudio and pick it under **Saved voice**. A described voice can sound a little different from scene to scene.
+
 ---
 
 ## ✍️ Choosing the tone of the writing
