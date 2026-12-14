@@ -95,9 +95,10 @@ def test_sheen_never_crowds_or_runs_into_the_end():
     assert scene_html.sheen_times(3.0, []) == []
 
 
-def test_animated_without_an_outline_still_fades_the_picture_in():
+def test_animated_without_an_outline_shows_the_picture_from_the_start():
     page = scene_html.build({"title": "Bees", "narration": "", "onscreen": ""}, 0, 4.0, True, False, {"motion": "animated"})
     assert "picture-line.png" not in page and 'src="assets/picture.png"' in page
+    assert "opacity: 0" not in page.split("Simple animation")[1].split("const card")[0]   # no cream flash
 
 
 def test_paper_captions_and_paper_change():

@@ -189,12 +189,10 @@ def _animated_js(total: float, cues: list, picture: bool, line: bool, clip: bool
 const cam = document.getElementById("cam");
 if (cam && {"true" if picture else "false"}) {{
   tl.fromTo(cam, {{ scale: 1.0 }}, {{ scale: {PUSH}, duration: total, ease: "none" }}, 0);
-  if ({"true" if line else "false"}) {{
-    tl.fromTo("#line", {{ opacity: 0, scale: 0.97 }}, {{ opacity: 1, scale: 1, duration: 0.8, ease: "power2.out" }}, 0.1);
-    tl.fromTo(bg, {{ clipPath: "inset(0% 0% 100% 0%)" }}, {{ clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: "power1.inOut" }}, 0.8);
-  }} else {{
-    tl.fromTo(bg, {{ opacity: 0, scale: 0.97 }}, {{ opacity: 1, scale: 1, duration: 0.9, ease: "power2.out" }}, 0.1);
-  }}
+  // The outline (or, for a dark picture with no outline, the picture) is there from the first frame and the
+  // scene's own fade brings it in: fading it in over the page would flash cream after a fade through black.
+  if ({"true" if line else "false"})
+    tl.fromTo(bg, {{ clipPath: "inset(0% 0% 100% 0%)" }}, {{ clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: "power1.inOut" }}, 0.7);
 {sweeps}}}
 const card = document.getElementById("card");
 if (card && !{"true" if clip else "false"}) {{
