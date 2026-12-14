@@ -75,7 +75,7 @@ Didn't like the result? **↶ Undo** brings the scene back.
 
 - **🎙 The narrator**: pick a saved voice, pick a ready-made narrator, or describe one, e.g. `male, middle-aged, low pitch, british accent`. Click **▶ Hear this voice** to try it.
 - **🎬 Video style**: one click sets the whole feel, e.g. **Stick figures**, **Cartoon**, **Classic documentary**, **Old classic**. Then adjust the captions and change between scenes.
-- **🎞 Motion**: how the pictures move. 📷 *Camera moves* (like a documentary), ✏️ *Simple animation* (the picture opens, the camera looks around, words draw in) or 🎞 *AI video* (a video model makes the picture itself move; slow, so use it on one or two scenes via the scene's **Motion:** row). See [Styles](STYLES.md).
+- **🎞 Motion**: how the pictures move. 📷 *Camera moves* (like a documentary), ✏️ *Simple animation* (like the Golden Lion video: the picture draws itself in ink, then fills with colour; try the **Golden Lion** video style) or 🎞 *AI video* (a video model makes the picture itself move; slow, so use it on one or two scenes via the scene's **Motion:** row). See [Styles](STYLES.md).
 - **🎨 The look of the pictures**: the words added to every picture, so the whole video looks like one piece.
 
 **[The Styles guide](STYLES.md)** explains every choice, how to write your own look, and which words the narrator understands. Try a new style on one scene before painting them all.

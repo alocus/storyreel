@@ -5,15 +5,16 @@ What's on screen (1920×1080):
   - or, with no picture, a soft colored background with the scene title
   - an optional big heading (the scene's "onscreen" text)
   - captions, one short group of words at a time, timed to the narration
-  - a change at each end (fade through black or white, or a straight cut), so scenes join smoothly
+  - a change at each end (fade through black, white or cream paper, or a straight cut), so scenes join smoothly
 
 The project's video settings (VIDEO_DEFAULTS) choose the camera move, the caption look and the change.
 
-The "animated" camera is motion drawn in code, the way the Golden Lion videos were made, but from the same
-scene fields as every other choice, so it needs no extra input: the picture opens like a drawing being
-revealed, then the camera looks at a different part of it each time the narrator starts a new caption group;
-the heading's words come in one by one over a drawn underline; a title card gets drawn shapes.
-It is a fixed pattern, not a drawing of what the scene means (that needs hand-written scenes).
+The "animated" choice (simple animation) moves the way the Golden Lion video does, from the same scene fields
+as every other choice, so it needs no extra input: the picture first appears as an ink outline on cream paper,
+its colour fills in from the top down, a band of light sweeps across it now and then as the narrator speaks,
+and the camera pushes in very slowly; the heading's words come in one by one over a drawn underline; a title
+card gets drawn shapes. It looks most like the lion with the "Golden storybook" picture look (flat drawing on
+cream paper). It is a fixed pattern, not acting out what the scene means (that needs hand-written scenes).
 """
 import html
 import re
@@ -47,19 +48,25 @@ CAPTIONS = {
     "typewriter": """.cap { top: 850px; }
 .cap span { color: #f4ead5; font-size: 50px; font-weight: 400; background: rgba(20,16,10,.78);
   padding: 10px 26px; font-family: "American Typewriter", "Courier New", serif; }""",
+    "paper": """.cap { top: 850px; }
+.cap span { color: #2A2119; font-size: 52px; font-weight: 600; background: rgba(243,234,211,.94);
+  padding: 8px 28px; border-radius: 6px; font-family: "Palatino", "Songti TC", serif; }""",
     "none": """.cap { display: none; }""",
 }
 
 ANIMATED = "animated"
-ANIM_ZOOM = 1.3      # the camera's zoom while it looks around the picture
-# Where the camera looks, as (xPercent, yPercent) at ANIM_ZOOM. Each stays within ±(ANIM_ZOOM-1)/2·100,
-# so the frame's edge never shows (tests/test_scene_html.py).
-FOCUS = [(-11, -8), (11, 7), (-10, 8), (10, -7), (0, 9), (0, -9), (12, 0), (-12, 0)]
+# Simple animation is drawn the way the Golden Lion video was: the scene first appears as an ink outline on
+# cream paper (assets/picture-line.png, made from the picture), the colour fills in from the top down, a band
+# of light sweeps across it, and the camera pushes in very slowly. No slides, no circles, no big zooms.
+PUSH = 1.06          # how far the slow push-in goes over the whole scene
+SHEEN_GAP = 5.0      # at most one sweep of light this often, on the narrator's caption cues
 
 AI = "ai"            # AI video: a video model makes the picture itself move (assets/clip.mp4)
 SCENE_MOTIONS = ("camera", ANIMATED, AI)   # what a scene can pick for itself; "" means the same as the video
 
-TRANSITIONS = {"fade": "#000", "dip-white": "#fff", "cut": None}
+PAPER = "#F3EAD3"   # the cream page of the Golden Lion look
+INK = "#2A2119"
+TRANSITIONS = {"fade": "#000", "dip-white": "#fff", "dip-paper": PAPER, "cut": None}
 
 VIDEO_DEFAULTS = {"motion": "gentle", "captions": "classic", "transition": "fade"}
 
@@ -128,7 +135,6 @@ def caption_times(groups: list, start: float, end: float) -> list:
     return out
 
 
-PAPER = "#F3EAD3"   # what shows behind the picture while it is being revealed
 GOLD = "#E2B65A"
 UNDERLINE = (f'<svg class="uline" viewBox="0 0 600 28"><path class="ul" '
              f'd="M6 18 C 120 6, 260 24, 380 12 S 560 8, 594 16" fill="none" stroke="{GOLD}" stroke-width="7" '
@@ -152,47 +158,42 @@ def _doodles(variant: int) -> str:
         k = (i + variant) % 3
         if k == 0:
             out.append(f'<circle class="dd" cx="{x}" cy="{y}" r="{46 + 9 * (i % 3)}" fill="none" stroke="{GOLD}" '
-                       f'stroke-width="5" stroke-opacity=".55" opacity="0" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>')
+                       f'stroke-width="6" opacity="0" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>')
         elif k == 1:
-            out.append(f'<circle class="dd dot" cx="{x}" cy="{y}" r="{12 + 4 * (i % 2)}" fill="#f3efe6" opacity=".35"/>')
+            out.append(f'<circle class="dd dot" cx="{x}" cy="{y}" r="{12 + 4 * (i % 2)}" fill="{GOLD}" opacity=".8"/>')
         else:
-            out.append(f'<path class="dd" d="M{x - 90} {y} q 30 -28 60 0 t 60 0 t 60 0" fill="none" stroke="#f3efe6" '
-                       f'stroke-width="5" stroke-linecap="round" stroke-opacity=".4" opacity="0" pathLength="1" '
+            out.append(f'<path class="dd" d="M{x - 90} {y} q 30 -28 60 0 t 60 0 t 60 0" fill="none" stroke="#6B5A43" '
+                       f'stroke-width="5" stroke-linecap="round" opacity="0" pathLength="1" '
                        f'stroke-dasharray="1" stroke-dashoffset="1"/>')
     return "".join(out)
 
 
-def _animated_js(variant: int, total: float, cues: list, picture: bool, clip: bool) -> str:
-    """GSAP for the "animated" camera. cues are the times the narrator starts each caption group."""
-    if not cues:
-        cues = [round(LEAD + 3.0 * i, 3) for i in range(int(max(0.0, total - LEAD - 1) // 3) + 1)]
-    hops, last, n = [], 0.0, 0
-    for c in cues[1:] if len(cues) > 1 else cues:
-        if c - last < 2.2 or c > total - 1.2:
-            continue
-        n += 1
-        x, y = FOCUS[(variant * 3 + n) % len(FOCUS)]
-        hops.append((round(max(0.0, c - 0.15), 3), *((0, 0, 1.08) if n % 4 == 0 else (x, y, ANIM_ZOOM))))
-        last = c
-    reveal = ["circle", "wipe-left", "circle-off", "wipe-right"][variant % 4]
-    start, end = {
-        "circle": ("circle(0% at 50% 50%)", "circle(100% at 50% 50%)"),
-        "circle-off": ("circle(0% at 32% 42%)", "circle(100% at 32% 42%)"),
-        "wipe-left": ("inset(0% 100% 0% 0%)", "inset(0% 0% 0% 0%)"),
-        "wipe-right": ("inset(0% 0% 0% 100%)", "inset(0% 0% 0% 0%)"),
-    }[reveal]
-    hop_js = "".join(
-        f'  tl.to(cam, {{ xPercent: {x}, yPercent: {y}, scale: {z}, duration: 1.1, ease: "power3.inOut" }}, {t});\n'
-        for t, x, y, z in hops)
+def sheen_times(total: float, cues: list) -> list:
+    """When the band of light sweeps across: once after the colour fills in, then on the narrator's caption
+    cues, never more often than every SHEEN_GAP seconds, and not in the last moments of the scene."""
+    out = [2.2] if total > 4.0 else []
+    for c in cues:
+        if c > total - 2.0:
+            break
+        if not out or c - out[-1] >= SHEEN_GAP:
+            out.append(round(c, 3))
+    return out
+
+
+def _animated_js(total: float, cues: list, picture: bool, line: bool, clip: bool) -> str:
+    """GSAP for the simple animation. cues are the times the narrator starts each caption group."""
+    sweeps = "".join(f'  tl.fromTo("#band", {{ xPercent: 0 }}, {{ xPercent: 640, duration: 1.6, ease: "power1.inOut" }}, {t});\n'
+                     for t in sheen_times(total, cues))
     floats = max(1, int(total // 3))
-    return f"""// Animated camera: reveal the picture, then look at a different part of it at each new caption group.
-const reveal = document.getElementById("reveal"), cam = document.getElementById("cam");
-if (reveal && {"true" if picture else "false"}) {{
-  tl.fromTo(reveal, {{ clipPath: "{start}" }}, {{ clipPath: "{end}", duration: 1.1, ease: "power2.out" }}, 0);
-  tl.set(reveal, {{ clipPath: "none" }}, 1.15);
-  tl.fromTo(bg, {{ scale: 1.0 }}, {{ scale: 1.06, duration: total, ease: "none" }}, 0);
-  tl.fromTo(cam, {{ scale: 1.08, xPercent: 0, yPercent: 0 }}, {{ scale: 1.08, duration: 0.01 }}, 0);
-{hop_js}}}
+    return f"""// Simple animation (the Golden Lion way): ink outline, then the colour fills in from the top, light sweeps across.
+const cam = document.getElementById("cam");
+if (cam && {"true" if picture else "false"}) {{
+  tl.fromTo(cam, {{ scale: 1.0 }}, {{ scale: {PUSH}, duration: total, ease: "none" }}, 0);
+  // The outline (or, for a dark picture with no outline, the picture) is there from the first frame and the
+  // scene's own fade brings it in: fading it in over the page would flash cream after a fade through black.
+  if ({"true" if line else "false"})
+    tl.fromTo(bg, {{ clipPath: "inset(0% 0% 100% 0%)" }}, {{ clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: "power1.inOut" }}, 0.7);
+{sweeps}}}
 const card = document.getElementById("card");
 if (card && !{"true" if clip else "false"}) {{
   tl.fromTo(card, {{ scale: 1.0 }}, {{ scale: 1.04, duration: total, ease: "none" }}, 0);
@@ -204,6 +205,7 @@ if (card && !{"true" if clip else "false"}) {{
 }}
 const hw = document.querySelectorAll("#heading .w");
 if (hw.length) {{
+  tl.fromTo("#heading > span", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.3 }}, 0.3);
   tl.fromTo(hw, {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.45, stagger: 0.08, ease: "back.out(1.6)" }}, 0.35);
   tl.fromTo("#heading .ul", {{ opacity: 1, strokeDashoffset: 1 }}, {{ strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" }}, 0.55 + hw.length * 0.08);
   tl.to("#heading > span, #heading .uline", {{ opacity: 0, duration: 0.4 }}, total - 0.8);
@@ -212,10 +214,11 @@ if (hw.length) {{
 
 
 def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, has_voice: bool,
-          video: dict | None = None, clip: bool = False) -> str:
+          video: dict | None = None, clip: bool = False, line: bool = False) -> str:
     """variant (0-3) picks the direction of the camera move, so neighbouring scenes don't all move alike.
     clip=True plays the scene's own short video (assets/clip.mp4, from a video model) instead of the still
-    picture; the clip already moves, so the camera move is switched off."""
+    picture; the clip already moves, so the camera move is switched off.
+    line=True: assets/picture-line.png (the picture as an ink outline) is there for the simple animation."""
     e = lambda s: html.escape(s or "", quote=True)
     video = {**VIDEO_DEFAULTS, **(video or {})}
     if video["motion"] == AI and not clip:      # no clip (yet): the simple animation stands in
@@ -238,20 +241,23 @@ def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, ha
                     f'<div id="cardtitle">{_words(e(scene.get("title", "")))}</div>{UNDERLINE}</div>')
     else:
         backdrop = f'<div id="card"><div id="cardtitle">{e(scene.get("title", ""))}</div></div>'
+    line = line and animated and has_picture and not clip
     if animated and (has_picture or clip):
-        backdrop = f'<div id="reveal"><div id="cam">{backdrop}</div></div>'
+        outline = '<img id="line" src="assets/picture-line.png" alt="">' if line else ""
+        sheen = '<div id="sheen"><div id="band"></div></div>' if has_picture and not clip else ""
+        backdrop = f'<div id="cam">{outline}{backdrop}{sheen}</div>'
     heading = scene.get("onscreen", "").strip()
     heading_html = (f'<div id="heading" class="clip" data-start="0" data-duration="{total}" data-track-index="2">'
                     f'<span>{_words(e(heading)) if animated else e(heading)}</span>{UNDERLINE if animated else ""}</div>'
                     ) if heading else ""
     low, high, drift, ease = (1.0, 1.0, 0, "none") if clip or animated else MOTIONS.get(video["motion"], MOTIONS["gentle"])
-    motion_js = _animated_js(variant, total, [s for s, _ in spoken_times], has_picture and not clip,
+    motion_js = _animated_js(total, [s for s, _ in spoken_times], has_picture and not clip, line,
                              clip) if animated else ""
     zoom_in = variant % 2 == 0
     drift = -drift if variant % 4 in (0, 3) else drift
     fade_color = TRANSITIONS[video["transition"]]
     pop = "true" if video["captions"] == "bold" else "false"
-    shade = "none" if video["captions"] in ("marker", "none") else "block"
+    shade = "none" if video["captions"] in ("marker", "paper", "none") else "block"
     return f"""<!doctype html>
 <html>
 <head>
@@ -276,7 +282,16 @@ html, body {{ width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden; background
   align-items: center; justify-content: center; text-align: center; }}
 .cap span {{ line-height: 1.25; text-wrap: balance; }}
 {CAPTIONS[video["captions"]]}
-#reveal, #cam {{ position: absolute; inset: 0; }}
+#cam, #line, #sheen {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
+#line {{ object-fit: cover; }}
+#sheen {{ overflow: hidden; mix-blend-mode: screen; pointer-events: none; }}
+#band {{ position: absolute; top: -20%; left: -60%; width: 30%; height: 140%; background: rgba(255,246,214,.45);
+  transform: rotate(18deg); }}
+.anim #card {{ background: {PAPER}; }}
+.anim #cardtitle {{ color: {INK}; font-family: "Palatino", "Songti TC", serif; font-weight: 600; }}
+.anim #heading span {{ color: {INK}; text-shadow: none; }}
+.anim #heading > span {{ color: {INK}; text-shadow: none; background: rgba(243,234,211,.92); padding: 6px 30px 10px;
+  border-radius: 8px; font-family: "Palatino", "Songti TC", serif; font-weight: 600; }}
 #doodles {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
 .uline {{ display: block; width: 620px; height: 29px; margin: 12px auto 0; overflow: visible; }}
 .w {{ display: inline-block; }}
@@ -284,7 +299,7 @@ html, body {{ width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden; background
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="{total}" data-width="{WIDTH}" data-height="{HEIGHT}" data-fps="{FPS}">
+<div id="root" class="{"anim" if animated else ""}" data-composition-id="main" data-start="0" data-duration="{total}" data-width="{WIDTH}" data-height="{HEIGHT}" data-fps="{FPS}">
   {backdrop}
   <div id="shade"></div>
   {heading_html}
