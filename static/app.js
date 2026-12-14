@@ -507,11 +507,17 @@ function unknownSpeakers() {
   for (const s of P.scenes) {
     for (const line of (s.narration || "").split("\n")) {
       const m = line.match(/^\s*([A-Z\u4e00-\u9fff][\w\u4e00-\u9fff' .-]{0,20}?)\s*[:：]\s*\S/u);
-      if (m && !known.has(m[1].toLowerCase()) && m[1].split(" ").length <= 3) found.set(m[1].toLowerCase(), m[1]);
+      const name = m && m[1].trim();
+      if (name && !known.has(name.toLowerCase()) && !NOT_NAMES.has(name.toLowerCase()) && !name.includes("'") && name.split(" ").length <= 2)
+        found.set(name.toLowerCase(), name);
     }
   }
   return [...found.values()];
 }
+
+// Words often written before a colon in ordinary narration, never offered as characters
+const NOT_NAMES = new Set(["remember", "note", "warning", "tip", "fact", "question", "answer", "step", "hint", "example",
+  "look", "listen", "why", "how", "what", "so", "but", "here", "now", "today", "first", "next", "finally", "imagine", "think"]);
 
 // A new character gets a ready-made voice that nobody else in the video has yet, so it sounds different.
 function freshVoice() {
@@ -532,7 +538,8 @@ function castSection() {
       <label style="flex:0 0 200px">Pick a voice<select data-ci="${i}" data-ck="preset" ${c.profile_id ? "disabled" : ""}>${presetOptions(NARRATORS, c.describe, "Pick a voice…")}</select></label>
       <label>…or describe it<input data-ci="${i}" data-ck="describe" value="${esc(c.describe)}" ${c.profile_id ? "disabled" : ""}></label>
       <div class="bar" style="align-self:end"><button class="small" data-act="try-character" data-ci="${i}">▶ Hear</button>
-        <button class="small danger" data-act="del-character" data-ci="${i}" title="Remove this character">✕</button></div>
+        <button class="small danger" data-act="del-character" data-ci="${i}" title="Remove this character">✕</button>
+        ${c.voice_try ? `<audio controls src="${c.voice_try}" style="height:32px"></audio>` : ""}</div>
     </div>`).join("")}
     <div class="bar"><button class="small" data-act="add-character">+ Add a character</button>
       ${unknown.length ? `<span class="mut small">Speaking in your scenes without a voice yet:</span>
@@ -642,7 +649,7 @@ $("#tab-scenes").addEventListener("click", async (e) => {
   }
   if (a === "del-character") {
     const c = P.cast[+e.target.dataset.ci];
-    if (!confirm(`Remove ${c.name}? Their lines will be read by the narrator.`)) return;
+    if (!confirm(`Remove ${c.name}? Their lines will be read by the narrator, name and all, until you take “${c.name}:” out of the narration.`)) return;
     P.cast.splice(+e.target.dataset.ci, 1);
     await save("look"); await reloadProject(); return renderScenes();
   }

@@ -64,4 +64,6 @@ def test_the_cast_is_saved_safely(projects):
     assert client.get(f"/api/projects/{slug}").json()["cast"] == []
     p = client.put(f"/api/projects/{slug}", json={"cast": [
         {"name": "Learner:", "describe": "female, teenager", "seed": 11, "extra": "dropped"}, {"name": "learner"}]}).json()
-    assert p["cast"] == [{"name": "Learner", "profile_id": "", "describe": "female, teenager", "seed": 11}]
+    assert p["cast"] == [{"name": "Learner", "profile_id": "", "describe": "female, teenager", "seed": 11, "voice_try": None}]
+    p = client.put(f"/api/projects/{slug}", json={"cast": p["cast"]}).json()   # the page sends it back as it got it
+    assert store.load(slug)["cast"][0] == {"name": "Learner", "profile_id": "", "describe": "female, teenager", "seed": 11}

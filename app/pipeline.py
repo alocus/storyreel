@@ -97,7 +97,10 @@ def acts(p: dict, s: dict) -> bool:
 
 def act_key(p: dict, s: dict) -> str:
     """What the acted-out plan depends on: the narration and the picture (the subjects cut out of it)."""
-    return store.fingerprint("act", acting.VERSION, s["narration"].strip(), picture_key(p, s))
+    # with characters, also how the lines split by speaker: adding a character re-splits them, and an old plan's
+    # line numbers would point at the wrong lines (only then, so narrator-only scenes keep their keys)
+    split = [scene_html.spoken_groups(s["narration"], cast.names(p))] if speakers(p, s) else []
+    return store.fingerprint("act", acting.VERSION, s["narration"].strip(), picture_key(p, s), *split)
 
 
 def render_key(p: dict, s: dict) -> str:
@@ -476,7 +479,12 @@ def do_try_voice(slug: str, job=None, who: str = "") -> None:
     else:
         text = TRY_LINE.get(v["language"], TRY_LINE["en"])
     log(job, f"🎙  trying {who or 'the narrator'}'s voice: “{text}”")
-    voice.speak(text, v, store.project_dir(slug) / "voice-try.wav")
+    voice.speak(text, v, store.project_dir(slug) / try_file(who))
+
+
+def try_file(who: str) -> str:
+    """Where a speaker's voice sample is kept: one file each, so each plays next to its own voice."""
+    return "voice-try.wav" if not who else f"voice-try-{store.fingerprint(who)[:10]}.wav"
 
 
 def do_restyle_pictures(slug: str, job=None) -> None:

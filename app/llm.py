@@ -67,9 +67,15 @@ SCENE_RULES = """Each scene has:
 CAST_RULES = """- narration: the spoken words, as a list of turns, in order. Each turn has a speaker and the words they say,
   in {language}. speaker is "narrator" or one of these characters:
 {characters}
-  The narrator tells the story; the characters speak in their own voices, in short natural lines, like a
-  conversation. Use them where it helps the story (a question, a reaction, an answer); not every scene needs
-  them. About {words} words in all. No stage directions, nothing in brackets, never the speaker's name in the words.
+  The narrator tells the story and says everything that happens. A character's text is only the words that
+  character says out loud, as dialogue, never what they do: actions, looks and feelings ("tosses the ball",
+  "grins", "fumbles") belong in the narrator's turns. Characters speak in short natural lines, like a
+  conversation; use them where it helps the story (a question, a reaction, an answer), and not every scene
+  needs them. About {words} words in all. No quotation marks, nothing in brackets, never a speaker's name in the words.
+  For example:
+    {{"speaker": "narrator", "text": "Alex tosses the ball, and Casey nearly drops it."}}
+    {{"speaker": "Casey", "text": "Whoa, careful!"}}
+    {{"speaker": "Alex", "text": "Don't worry, we can clean it later."}}
 """
 
 

@@ -143,3 +143,17 @@ def test_writing_helper_turns_become_named_lines(projects):
     assert "Learner (teen girl)" in llm.scene_rules(p, "English", 50, "")
     p["cast"] = []
     assert llm.scene_schema(p) is llm.SCENE_SCHEMA
+
+
+def test_adding_a_character_replans_the_acting_but_not_narrator_scenes(projects):
+    slug = make(projects, cast_list=[])
+    p = store.load(slug)
+    keys = [pipeline.act_key(p, s) for s in p["scenes"]]
+    p["cast"] = [{"name": "Learner", "profile_id": "", "describe": "", "seed": 11}]
+    assert pipeline.act_key(p, p["scenes"][0]) != keys[0]
+    assert pipeline.act_key(p, p["scenes"][1]) == keys[1]
+
+
+def test_each_speaker_has_its_own_sample():
+    assert pipeline.try_file("") == "voice-try.wav"
+    assert pipeline.try_file("Casey") != pipeline.try_file("Alex") != "voice-try.wav"

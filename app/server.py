@@ -95,16 +95,20 @@ def create_project(body: NewProject):
     return {"slug": store.create(body.title.strip(), body.idea.strip(), body.audience, body.minutes, body.language)}
 
 
+def _sample(slug: str, name: str) -> str | None:
+    f = store.project_dir(slug) / name
+    return f"/files/{slug}/{name}?v={int(f.stat().st_mtime)}" if f.exists() else None
+
+
 @app.get("/api/projects/{slug}")
 def get_project(slug: str):
     p = _project(slug)
     root = store.project_dir(slug)
     final = root / "final.mp4"
     music = next(iter(sorted(root.glob("music.*"))), None)
-    sample = root / "voice-try.wav"
     return {"slug": slug, **p, "tone": p.get("tone", store.DEFAULT_TONE), "video": scene_html.video_settings(p),
-            "cast": cast.members(p),
-            "voice_try": f"/files/{slug}/voice-try.wav?v={int(sample.stat().st_mtime)}" if sample.exists() else None, "status": pipeline.status(slug, p),
+            "cast": [{**c, "voice_try": _sample(slug, pipeline.try_file(c["name"]))} for c in cast.members(p)],
+            "voice_try": _sample(slug, "voice-try.wav"), "status": pipeline.status(slug, p),
             "final": f"/files/{slug}/final.mp4?v={int(final.stat().st_mtime)}" if final.exists() else None,
             "music": music.name if music else None}
 
