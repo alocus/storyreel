@@ -201,16 +201,27 @@ Each clip takes about 20 minutes, so use AI video for one or two important scene
 
 ## Updating to a new version
 
-Your videos and settings live only on your Mac, in the `projects` folder and in `settings.json`. A new download doesn't have them, so don't simply replace the folder.
+Your videos and settings live only on your Mac, in the `projects` folder and in `settings.json`. A new download doesn't have them, so never just replace the folder. `update.sh` updates StoryReel safely: it backs up your videos and settings, replaces only the program files, then runs the installer.
 
-**If you downloaded a ZIP:**
+1. Stop StoryReel (Ctrl+C in its Terminal window).
+2. In Terminal:
 
-1. Download the new ZIP (Step 2) and unpack it. Don't move it over the old folder yet.
-2. Copy the **`projects`** folder and **`settings.json`** from your old `storyreel` folder into the new one. (Replace the new, empty `projects` folder.)
-3. Rename the old folder to `storyreel-old` and put the new one where it was, named `storyreel`.
-4. In Terminal, run the installer again: `cd ~/Documents/storyreel && ./install.sh` (a few minutes; it reuses what's already installed on your Mac).
-5. Start StoryReel (`./start.sh`), and in the browser press **Cmd + Shift + R** once so the page loads the new version.
+   ```bash
+   cd ~/Documents/storyreel
+   ./update.sh
+   ```
 
-When everything works, you can delete `storyreel-old`.
+3. Start StoryReel (`./start.sh`), and in the browser press **Cmd + Shift + R** once so the page loads the new version.
 
-**If you used `git clone`:** in the `storyreel` folder run `git pull`, then `./install.sh`, then `./start.sh`. Your projects and settings stay where they are.
+The backup goes next to the `storyreel` folder, named like `storyreel-backup-2026-12-13-1941` (with its `projects` folder and `settings.json`). Once everything works, you can delete it. It works the same whether you got StoryReel as a ZIP or with git.
+
+**Your copy has no `update.sh` yet?** (Copies from before December 2026 don't.) Get it once, then use it as above. Your projects aren't touched:
+
+```bash
+cd ~/Documents/storyreel
+curl -fsSLO https://raw.githubusercontent.com/alocus/storyreel/main/update.sh && chmod +x update.sh && ./update.sh
+```
+
+**By hand, if you prefer:** download the new ZIP (Step 2) and unpack it. Copy the **`projects`** folder and **`settings.json`** from your old `storyreel` folder into the new one, replacing its empty `projects` folder. Rename the old folder `storyreel-old` and put the new one in its place, named `storyreel`. Then run `./install.sh` and `./start.sh`. Delete `storyreel-old` once everything works.
+
+**Settings are per Mac.** The models picked in ⚙ Settings (picture model, video model) are saved in `settings.json` on each Mac. On a new Mac, pick them again in ⚙ Settings, after downloading the models in Draw Things.

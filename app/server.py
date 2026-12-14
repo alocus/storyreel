@@ -140,6 +140,8 @@ def put_project(slug: str, body: dict):
                 if incoming.get("motion") in ("",) + scene_html.SCENE_MOTIONS:
                     s["motion"] = incoming["motion"]
                     s.pop("animate", None)      # the older 🎞 Animate switch, now part of motion
+                if isinstance(incoming.get("style"), str):   # the scene's own picture look; "" = the video's
+                    s["style"] = incoming["style"].strip()[:500]
                 if incoming.get("picture_mode") in ("ai", "upload", "none"):
                     if incoming["picture_mode"] != "upload" or s.get("upload_id"):
                         s["picture_mode"] = incoming["picture_mode"]
