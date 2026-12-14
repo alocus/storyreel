@@ -37,18 +37,19 @@ const VIDEO_STYLES = [
   ["Retro game", "Pixel art", { motion: "still", captions: "bold", transition: "cut" }],
   ["Clay animation", "Clay animation", { motion: "gentle", captions: "bold", transition: "fade" }],
   ["Chalk lesson", "Chalkboard", { motion: "still", captions: "classic", transition: "fade" }],
-  ["Golden Lion", "Golden storybook", { motion: "animated", captions: "paper", transition: "dip-paper" }],
+  ["Golden Lion", "Golden storybook", { motion: "acted", captions: "paper", transition: "dip-paper" }],
   ["Animated storybook", "Storybook", { motion: "animated", captions: "classic", transition: "fade" }],
 ];
 const MOTION_NAMES = { gentle: "Gentle zoom", lively: "Lively zoom and pan", still: "Still (no movement)" };
-// The three ways a video can move. "camera" covers the three camera moves above.
+// The ways a video can move. "camera" covers the three camera moves above.
 const MOVES = [
   ["camera", "📷 Camera moves", "The picture stays still; the camera glides over it, like a documentary.", "fast"],
   ["animated", "✏️ Simple animation", "Like the Golden Lion: each picture draws itself in ink, the colour fills in, light sweeps across it, and words write themselves in. Looks best with the Golden storybook pictures.", "fast"],
+  ["acted", "🎭 Acted-out animation", "The simple animation, and then the people, animals and things in the picture move on their own, on the narrator's words: a hop on “happy”, a shake on “scared”. The writing helper picks the moves. Best when the picture has a few clear characters.", "fast"],
   ["ai", "🎞 AI video", "A video model in Draw Things makes the picture itself move. About 20 minutes per scene on a 16 GB Mac, so use it for a few important scenes.", "slow"],
 ];
-const moveOf = (motion) => (motion === "animated" || motion === "ai" ? motion : "camera");
-const MOVE_SHORT = { camera: "camera moves", animated: "simple animation", ai: "AI video" };
+const moveOf = (motion) => (["animated", "acted", "ai"].includes(motion) ? motion : "camera");
+const MOVE_SHORT = { camera: "camera moves", animated: "simple animation", acted: "acted-out animation", ai: "AI video" };
 let lastCamera = "gentle";   // remembered so switching away from camera moves and back keeps the choice
 let videoModel = "";         // from Settings; AI video needs one
 const CAPTION_NAMES = { classic: "Classic (white)", bold: "Bold cartoon (yellow, pops in)", marker: "Marker (dark on white)", paper: "Paper (dark on cream, Golden Lion)", typewriter: "Typewriter (old film)", none: "No captions" };
@@ -345,6 +346,7 @@ function sceneMotionRow(s) {
     ${opt("", `same as the video (${MOVE_SHORT[moveOf(P.video.motion)]})`)}
     ${opt("camera", "📷 camera moves")}
     ${opt("animated", "✏️ simple animation")}
+    ${opt("acted", "🎭 acted out")}
     ${opt("ai", "🎞 AI video <span class='mut'>(slow)</span>", noAI ? `title="${noAI}"` : "")}
   </div>`;
 }
@@ -652,7 +654,7 @@ async function renderSettings() {
   el.innerHTML = `
     <h2>Settings</h2>
     <h3>Is everything running?</h3>
-    <div class="card checks">${health.map((h) => `<div>${h.ok ? "✅" : h.name.startsWith("Draw") ? "🟡" : "❌"} <b>${esc(h.name)}</b>: <span class="mut">${esc(h.message)}</span></div>`).join("")}</div>
+    <div class="card checks">${health.map((h) => `<div>${h.ok ? "✅" : (h.name.startsWith("Draw") || h.name.startsWith("Subject")) ? "🟡" : "❌"} <b>${esc(h.name)}</b>: <span class="mut">${esc(h.message)}</span></div>`).join("")}</div>
     <h3>Writing helper</h3>
     <div class="card">
       <label>Model (bigger models write better but need more memory)<select data-s="ollama_model">
@@ -733,8 +735,9 @@ async function checkHealth() {
   try {
     const h = await api("GET", "/api/health");
     const short = { "Ollama (writing helper)": "writer", "VoiceStudio (narrator)": "voice", "Draw Things (illustrator)": "pictures",
-      "ffmpeg (video stitcher)": "ffmpeg", "HyperFrames (scene renderer)": "renderer", "Node.js (runs HyperFrames)": "node" };
-    $("#health").innerHTML = h.map((x) => `<span class="${x.ok ? "ok" : x.name.startsWith("Draw") ? "opt" : "no"}" title="${esc(x.message)}">${short[x.name] || x.name}</span>`).join("");
+      "ffmpeg (video stitcher)": "ffmpeg", "HyperFrames (scene renderer)": "renderer", "Node.js (runs HyperFrames)": "node",
+      "Subject cut-out (acted-out animation)": "cut-out" };
+    $("#health").innerHTML = h.map((x) => `<span class="${x.ok ? "ok" : x.name.startsWith("Draw") || x.name.startsWith("Subject") ? "opt" : "no"}" title="${esc(x.message)}">${short[x.name] || x.name}</span>`).join("");
   } catch { $("#health").innerHTML = `<span class="no">server stopped</span>`; }
 }
 $("#health").onclick = () => show("settings");

@@ -19,6 +19,7 @@ cream paper). It is a fixed pattern, not acting out what the scene means (that n
 import html
 import re
 
+from . import acting as acting_mod
 from .config import FPS, HEIGHT, WIDTH
 
 LEAD = 0.4          # seconds of picture before the narrator starts
@@ -61,8 +62,10 @@ ANIMATED = "animated"
 PUSH = 1.06          # how far the slow push-in goes over the whole scene
 SHEEN_GAP = 5.0      # at most one sweep of light this often, on the narrator's caption cues
 
+ACTED = "acted"      # acted-out animation: the simple animation, plus the subjects cut out of the picture move on
+                     # the narrator's words (app/acting.py)
 AI = "ai"            # AI video: a video model makes the picture itself move (assets/clip.mp4)
-SCENE_MOTIONS = ("camera", ANIMATED, AI)   # what a scene can pick for itself; "" means the same as the video
+SCENE_MOTIONS = ("camera", ANIMATED, ACTED, AI)   # what a scene can pick for itself; "" means the same as the video
 
 PAPER = "#F3EAD3"   # the cream page of the Golden Lion look
 INK = "#2A2119"
@@ -73,7 +76,7 @@ VIDEO_DEFAULTS = {"motion": "gentle", "captions": "classic", "transition": "fade
 
 def video_settings(p: dict) -> dict:
     v = {**VIDEO_DEFAULTS, **(p.get("video") or {})}
-    return {"motion": v["motion"] if v["motion"] in MOTIONS or v["motion"] in (ANIMATED, AI) else "gentle",
+    return {"motion": v["motion"] if v["motion"] in MOTIONS or v["motion"] in (ANIMATED, ACTED, AI) else "gentle",
             "captions": v["captions"] if v["captions"] in CAPTIONS else "classic",
             "transition": v["transition"] if v["transition"] in TRANSITIONS else "fade"}
 
@@ -180,7 +183,7 @@ def sheen_times(total: float, cues: list) -> list:
     return out
 
 
-def _animated_js(total: float, cues: list, picture: bool, line: bool, clip: bool) -> str:
+def _animated_js(total: float, cues: list, picture: bool, line: bool, clip: bool, acted: str = "") -> str:
     """GSAP for the simple animation. cues are the times the narrator starts each caption group."""
     sweeps = "".join(f'  tl.fromTo("#band", {{ xPercent: 0 }}, {{ xPercent: 640, duration: 1.6, ease: "power1.inOut" }}, {t});\n'
                      for t in sheen_times(total, cues))
@@ -194,6 +197,7 @@ if (cam && {"true" if picture else "false"}) {{
   if ({"true" if line else "false"})
     tl.fromTo(bg, {{ clipPath: "inset(0% 0% 100% 0%)" }}, {{ clipPath: "inset(0% 0% 0% 0%)", duration: 1.3, ease: "power1.inOut" }}, 0.7);
 {sweeps}}}
+{acted}
 const card = document.getElementById("card");
 if (card && !{"true" if clip else "false"}) {{
   tl.fromTo(card, {{ scale: 1.0 }}, {{ scale: 1.04, duration: total, ease: "none" }}, 0);
@@ -214,17 +218,22 @@ if (hw.length) {{
 
 
 def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, has_voice: bool,
-          video: dict | None = None, clip: bool = False, line: bool = False) -> str:
+          video: dict | None = None, clip: bool = False, line: bool = False, acting: dict | None = None) -> str:
     """variant (0-3) picks the direction of the camera move, so neighbouring scenes don't all move alike.
     clip=True plays the scene's own short video (assets/clip.mp4, from a video model) instead of the still
     picture; the clip already moves, so the camera move is switched off.
-    line=True: assets/picture-line.png (the picture as an ink outline) is there for the simple animation."""
+    line=True: assets/picture-line.png (the picture as an ink outline) is there for the simple animation.
+    acting: for the acted-out animation, {"info": what acting.cut() returned, "plan": the moves}; the cut-out
+    pieces and plate are in assets/. Without it (or without a picture) the scene gets the simple animation."""
     e = lambda s: html.escape(s or "", quote=True)
     video = {**VIDEO_DEFAULTS, **(video or {})}
     if video["motion"] == AI and not clip:      # no clip (yet): the simple animation stands in
         video["motion"] = ANIMATED
     total = scene_length(voice_seconds)
-    animated = video["motion"] == ANIMATED
+    if video["motion"] == ACTED and (clip or not has_picture or not acting):
+        video["motion"] = ANIMATED
+    acted = video["motion"] == ACTED
+    animated = video["motion"] in (ANIMATED, ACTED)
     spoken = caption_groups(scene.get("narration", "")) if has_voice else []
     spoken_times = caption_times(spoken, LEAD, LEAD + voice_seconds)
     groups = spoken if video["captions"] != "none" else []
@@ -234,6 +243,10 @@ def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, ha
     if clip:
         backdrop = (f'<video id="bg" class="clip" src="assets/clip.mp4" data-start="0" data-duration="{total}" '
                     f'data-track-index="1" muted loop playsinline></video>')
+    elif acted:
+        left, top, w, h = acting_mod.stage_box(acting["info"], WIDTH, HEIGHT)
+        backdrop = (f'<div id="bg" style="left:{left}px;top:{top}px;width:{w}px;height:{h}px">'
+                    f'{acting_mod.markup(acting["info"])}</div>')
     elif has_picture:
         backdrop = '<img id="bg" src="assets/picture.png" alt="">'
     elif animated:
@@ -251,8 +264,14 @@ def build(scene: dict, variant: int, voice_seconds: float, has_picture: bool, ha
                     f'<span>{_words(e(heading)) if animated else e(heading)}</span>{UNDERLINE if animated else ""}</div>'
                     ) if heading else ""
     low, high, drift, ease = (1.0, 1.0, 0, "none") if clip or animated else MOTIONS.get(video["motion"], MOTIONS["gentle"])
+    acted_js = ""
+    if acted:
+        count = len(acting["info"]["pieces"])
+        start = 2.0 if line else 0.6   # once the colour has filled in (or the picture has faded in)
+        beats = acting_mod.timed(acting["plan"], spoken, spoken_times, count, total, start)
+        acted_js = acting_mod.moves_js(beats, count, total, start)
     motion_js = _animated_js(total, [s for s, _ in spoken_times], has_picture and not clip, line,
-                             clip) if animated else ""
+                             clip, acted_js) if animated else ""
     zoom_in = variant % 2 == 0
     drift = -drift if variant % 4 in (0, 3) else drift
     fade_color = TRANSITIONS[video["transition"]]
@@ -292,6 +311,9 @@ html, body {{ width: {WIDTH}px; height: {HEIGHT}px; overflow: hidden; background
 .anim #heading span {{ color: {INK}; text-shadow: none; }}
 .anim #heading > span {{ color: {INK}; text-shadow: none; background: rgba(243,234,211,.92); padding: 6px 30px 10px;
   border-radius: 8px; font-family: "Palatino", "Songti TC", serif; font-weight: 600; }}
+#plate {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
+.pc {{ position: absolute; }}
+.act, .idle {{ display: block; width: 100%; height: 100%; transform-origin: 50% 100%; }}
 #doodles {{ position: absolute; inset: 0; width: 100%; height: 100%; }}
 .uline {{ display: block; width: 620px; height: 29px; margin: 12px auto 0; overflow: visible; }}
 .w {{ display: inline-block; }}

@@ -3,6 +3,8 @@
   voice    narration text  → scenes/<id>/voice.wav      (VoiceStudio), then a listen-back check
   picture  picture prompt  → scenes/<id>/picture.png    (Draw Things), unless you uploaded your own
   animate  picture → scenes/<id>/clip.mp4              (Draw Things, a video model; only scenes whose motion is AI video)
+  act      picture → scenes/<id>/pieces/, then a plan of who moves on which word  (the Mac's subject cut-out, then
+           Ollama; only scenes whose motion is the acted-out animation. See app/acting.py)
   render   voice + picture (or clip) → scenes/<id>/scene.mp4  (HyperFrames)
   final    every scene.mp4 → final.mp4                  (ffmpeg: join, add music, even out the volume)
 
@@ -14,7 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import llm, pictures, scene_html, store, voice
+from . import acting, llm, pictures, scene_html, store, voice
 from .config import GSAP, HYPERFRAMES, WIDTH, HEIGHT, settings
 
 LAYOUT_VERSION = 2
@@ -77,14 +79,25 @@ def variant(s: dict) -> int:
     return int(s["id"][1:]) % 4
 
 
+def acts(p: dict, s: dict) -> bool:
+    return scene_motion(p, s) == "acted" and s.get("picture_mode") != "none"
+
+
+def act_key(p: dict, s: dict) -> str:
+    """What the acted-out plan depends on: the narration and the picture (the subjects cut out of it)."""
+    return store.fingerprint("act", acting.VERSION, s["narration"].strip(), picture_key(p, s))
+
+
 def render_key(p: dict, s: dict) -> str:
     # extras only when used, so scenes with no motion of their own keep their old keys (no re-render for everyone)
     own = [own_motion(s)] if own_motion(s) else []
     clip = [animate_key(p, s)] if animates(p, s) else []
-    drawn = [("animation", ANIMATION_VERSION)] if scene_motion(p, s) == "animated" else []
+    drawn = [("animation", ANIMATION_VERSION)] if scene_motion(p, s) in ("animated", "acted") else []
+    # the plan itself, so a plan the writing helper makes later (after a standard one) re-renders the scene
+    acted = [("acting", acting.VERSION, (s.get("_acting") or {}).get("plan"))] if acts(p, s) else []
     return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
                              s["title"], s["onscreen"], variant(s),
-                             scene_html.video_settings(p), *own, *clip, *drawn)
+                             scene_html.video_settings(p), *own, *clip, *drawn, *acted)
 
 
 def status(slug: str, p: dict) -> list:
@@ -189,10 +202,58 @@ def do_animate(slug: str, sid: str, job=None, force=False) -> None:
     _mark(slug, sid, "animate", key)
 
 
+def do_act(slug: str, sid: str, job=None, force=False) -> None:
+    """For the acted-out animation: cut the subjects out of the picture, then ask the writing helper who moves
+    on which word (only scenes whose motion is the acted-out animation). If the helper can't be reached the
+    scene gets a standard plan now, and the helper is asked again next time."""
+    p = store.load(slug)
+    s = store.find_scene(p, sid)
+    if not acts(p, s):
+        return
+    d = store.scene_dir(slug, sid)
+    key = act_key(p, s)
+    current = s.get("_acting") or {}
+    if not force and s.get("_done", {}).get("act") == key and current.get("key") == key:
+        return
+    if s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists():
+        do_picture(slug, sid, job)
+        p = store.load(slug)
+        s = store.find_scene(p, sid)
+    info = current.get("info") if current.get("cut") == picture_key(p, s) and (d / "pieces").exists() else None
+    if info is None or force:
+        info = acting.cut(d / "picture.png", d / "pieces")
+    if not info:
+        log(job, f"🎭 {sid}: nothing in the picture to cut out, so it gets the simple animation")
+        _mark(slug, sid, "act", key, _acting={"key": key, "cut": picture_key(p, s), "info": None, "plan": None})
+        return
+    lines = scene_html.caption_groups(s["narration"]) or [s["title"] or "…"]
+    count = len(info["pieces"])
+    by, retry = "helper", False
+    try:
+        plan = llm.plan_acting(s, lines, info["pieces"])
+    except Exception as e:   # the helper is a nice-to-have here: a standard plan still moves the scene
+        plan, by, retry = [], f"standard plan (the writing helper couldn't: {e})", True
+    if not plan:
+        plan = acting.standard(lines, count)
+        by = by if retry else "standard plan (the writing helper's had no usable moves)"
+    names = acting.describe(info["pieces"])
+    log(job, f"🎭 {sid}: {count} to move ({'; '.join(names)}), {len(plan)} moves, "
+             f"planned by {'the writing helper' if by == 'helper' else 'a ' + by}")
+    extra = {"_acting": {"key": key, "cut": picture_key(p, s), "info": info, "plan": plan, "by": by}}
+    if not retry:
+        _mark(slug, sid, "act", key, **extra)
+    else:   # saved, but not marked done: the helper is asked again next time
+        store.update(slug, lambda p: store.find_scene(p, sid).update(extra))
+
+
 def do_render(slug: str, sid: str, job=None, force=False) -> None:
     p = store.load(slug)
     s = store.find_scene(p, sid)
     d = store.scene_dir(slug, sid)
+    if acts(p, s):   # the plan is part of what's rendered, so it comes first
+        do_act(slug, sid, job)
+        p = store.load(slug)
+        s = store.find_scene(p, sid)
     key = render_key(p, s)
     if not force and s.get("_done", {}).get("render") == key and (d / "scene.mp4").exists():
         return
@@ -218,11 +279,18 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
         shutil.copy(d / "clip.mp4", build / "assets" / "clip.mp4")
     elif has_picture:
         shutil.copy(d / "picture.png", build / "assets" / "picture.png")
-    line = (motion == "animated" and has_picture and not has_clip
+    line = (motion in ("animated", "acted") and has_picture and not has_clip
             and pictures.outline(d / "picture.png", build / "assets" / "picture-line.png"))
+    acted = s.get("_acting") or {}
+    play = None
+    if motion == "acted" and has_picture and acted.get("info") and acted.get("plan"):
+        for f in [x["file"] for x in acted["info"]["pieces"]] + ["plate.png"]:
+            shutil.copy(d / "pieces" / f, build / "assets" / f)
+        play = {"info": acted["info"], "plan": acted["plan"]}
     seconds = voice.duration(d / "voice.wav")
     page = scene_html.build(s, variant(s), seconds, has_picture, bool(s["narration"].strip()),
-                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip, line=line)
+                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip, line=line,
+                           acting=play)
     (build / "index.html").write_text(page, encoding="utf-8")
     (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
     (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))
@@ -379,6 +447,9 @@ def do_make_all(slug: str, job=None) -> None:
         do_picture(slug, s["id"], job)
     for s in store.load(slug)["scenes"]:
         do_animate(slug, s["id"], job)   # only scenes that move by AI video; does nothing for the rest
+    for s in store.load(slug)["scenes"]:
+        do_act(slug, s["id"], job)       # only scenes with the acted-out animation: the writing helper plans them
+    llm.unload()
     for s in store.load(slug)["scenes"]:
         do_render(slug, s["id"], job)
     do_final(slug, job)

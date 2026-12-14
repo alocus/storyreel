@@ -208,3 +208,12 @@ def models() -> list:
     r = requests.get(s["ollama_url"].rstrip("/") + "/api/tags", timeout=5)
     r.raise_for_status()
     return [m["name"] for m in r.json().get("models", [])]
+
+
+def plan_acting(scene: dict, lines: list, pieces: list) -> list:
+    """Who in the picture moves, how and on which word, for the acted-out animation (app/acting.py).
+    lines are the narration's caption lines; pieces the subjects cut out of the picture. Returns the
+    checked moves; raises LLMError if Ollama can't be reached."""
+    from . import acting
+    out = chat_json(acting.prompt(lines, scene.get("picture", ""), pieces), acting.schema(len(pieces)), temperature=0.5)
+    return acting.check(out.get("moves"), lines, len(pieces))

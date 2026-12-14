@@ -79,6 +79,13 @@ npm install --silent --no-fund --no-audit || fail "npm install failed. See docs/
 ./node_modules/.bin/hyperframes telemetry disable >/dev/null 2>&1
 ./node_modules/.bin/hyperframes browser ensure >/dev/null 2>&1 || fail "Couldn't download the Chrome that HyperFrames records with. Check Wi-Fi and run ./install.sh again."
 ok "HyperFrames installed, with its own Chrome (usage reporting switched off)"
+# The subject cut-out for the acted-out animation: built from app/cutout.swift with Apple's free command line
+# tools. Optional: without it, acted-out scenes get the simple animation.
+if .venv/bin/python -c "import sys; from app import acting; sys.exit(0 if acting.tool() else 1)" 2>/dev/null; then
+  ok "Subject cut-out ready (for the acted-out animation)"
+else
+  warn "Couldn't build the subject cut-out (needs macOS 14 and: xcode-select --install). Acted-out scenes will use the simple animation."
+fi
 
 # ---------------------------------------------------------------- 7. the writing model
 bold "7/7  The writing model ($MODEL, about 5 GB)"

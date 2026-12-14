@@ -30,7 +30,7 @@ Pick one from **Pick a video style**. It sets the picture look and the three mov
 | **Retro game** | 16-bit pixel art | still | bold | cut |
 | **Clay animation** | clay figures on a tiny set | gentle | bold | fade |
 | **Chalk lesson** | chalk drawings on a chalkboard | still | classic | fade |
-| **Golden Lion** | flat gold-and-ink drawings on cream paper, like the Golden Lion video | simple animation | paper (dark on cream) | fade through cream paper |
+| **Golden Lion** | flat gold-and-ink drawings on cream paper, like the Golden Lion video | acted-out animation | paper (dark on cream) | fade through cream paper |
 | **Animated storybook** | warm storybook illustrations | simple animation | classic white | fade through black |
 
 Then fine-tune with the menus next to it:
@@ -40,15 +40,16 @@ Then fine-tune with the menus next to it:
 
 ### 🎞 Motion: how the pictures move
 
-Three choices, as three boxes under the video style. Pick one for the whole video; any scene can pick a different one on its own card (the **Motion:** row, under "Picture comes from").
+Four choices, as four boxes under the video style. Pick one for the whole video; any scene can pick a different one on its own card (the **Motion:** row, under "Picture comes from").
 
 | Motion | What you see | Speed |
 |---|---|---|
 | 📷 **Camera moves** | The picture stays still and the camera glides over it, like a documentary. Pick *Gentle zoom* (calm), *Lively zoom and pan* (energetic) or *Still* (for drawings people should read). | fast |
 | ✏️ **Simple animation** | Moves the way the Golden Lion video does: each picture first appears as an ink outline on cream paper, then its colour fills in from the top down; a band of light sweeps across it now and then as the narrator speaks, and the camera pushes in very slowly. The heading's words come in one by one over a hand-drawn underline, and title cards get drawn shapes. Looks most like the lion with the **Golden Lion** video style (or the *Golden storybook* look). A dark picture, like a night sky, has no clear lines to draw, so it fades in instead. | fast |
+| 🎭 **Acted-out animation** | The simple animation, and then the people, animals and things in the picture come to life and move on their own, on the narrator's words: a hop on "happy", a shake on "scared", a glow on "gold". See below. | fast (a few seconds more per scene) |
 | 🎞 **AI video** | A video model in Draw Things makes the picture itself move: wings flap, water flows. The clip (about 1.4 s) plays forwards then backwards, so it loops smoothly through the scene. | slow: about 20 minutes per scene on a 16 GB Mac |
 
-All three work with every look, narrator, caption and between-scenes choice.
+All four work with every look, narrator, caption and between-scenes choice.
 
 **Can I mix?** Yes, scene by scene, for the picture look and the motion. On a scene's card:
 - **Look:** pick a look for this scene only, e.g. Golden storybook for the story and Nature documentary for a scene of real facts. "same as the video" follows the look above. After changing it, click 🎨 **Paint** (and, for a very different look, ✍️ change the scene with words like "describe the picture for this look").
@@ -64,7 +65,19 @@ Captions and the change between scenes are for the whole video, so the scenes st
 
 Changing motion (except AI video), captions or between-scenes only **re-renders** the scenes, which is fast (10–30 s each). The voices and pictures stay.
 
-> **Can the characters act out the story?** Not automatically. Simple animation has the Golden Lion's look and the way its drawings draw in and fill with colour, but it is the same pattern for every scene, and AI video moves what's in the picture without knowing the story. Videos where the drawings act out the meaning (a lion turning to gold on a given word) need each scene's animation written by hand.
+### 🎭 How the acted-out animation works
+
+1. **Cut out.** The Mac's own subject cut-out (the one Photos uses to lift a subject off a photo) finds up to three people, animals or things in the picture and lifts each one out. Where they were, the picture is filled in with the colours around them.
+2. **Plan.** The writing helper (Ollama) reads the narration, line by line, and chooses who moves, how and on which word, from a fixed list: hop, bounce, squash, stretch, wiggle, lean left or right, nod, grow, shrink, shake, shine, pop. The log on the right shows what it chose, e.g. *🎭 s003: 2 to move, 4 moves, planned by the writing helper*.
+3. **Play.** When the scene is rendered, each move starts as the narrator says its word. In between, everyone breathes gently, so nothing is ever frozen.
+
+Good to know:
+- **It needs a picture with clear subjects:** a few characters or things on a simple background. A picture with nothing to lift out (a night sky, a wide landscape) gets the simple animation instead; the log says so.
+- **If the writing helper isn't running**, the scene gets a standard plan (everyone takes turns) and the helper is asked again the next time you render or ⚡ Make everything.
+- **The moves stay small and on the spot.** Behind each subject is only a soft fill, so it can hop, lean and squash, but not walk across the picture. Sometimes the cut-out misses a bit, like a ponytail or a hand, and that bit stays still on the background.
+- **It needs Apple's free command line tools** (`xcode-select --install`, macOS 14 or newer). `./check.sh` shows it as *Subject cut-out*.
+
+> **Can the characters act out the story?** Partly, now. The acted-out animation moves each character on the right words, but it can only move what the illustrator painted, as a whole: it can't turn a lion into a gold bar or draw anything new. Videos like that still need each scene's animation written by hand.
 
 ---
 
