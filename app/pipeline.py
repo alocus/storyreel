@@ -202,19 +202,20 @@ def do_animate(slug: str, sid: str, job=None, force=False) -> None:
     _mark(slug, sid, "animate", key)
 
 
-def do_act(slug: str, sid: str, job=None, force=False) -> None:
+def do_act(slug: str, sid: str, job=None, force=False) -> bool:
     """For the acted-out animation: cut the subjects out of the picture, then ask the writing helper who moves
     on which word (only scenes whose motion is the acted-out animation). If the helper can't be reached the
-    scene gets a standard plan now, and the helper is asked again next time."""
+    scene gets a standard plan now, and the helper is asked again next time.
+    Returns True if it asked the helper (whose model is then still in memory)."""
     p = store.load(slug)
     s = store.find_scene(p, sid)
     if not acts(p, s):
-        return
+        return False
     d = store.scene_dir(slug, sid)
     key = act_key(p, s)
     current = s.get("_acting") or {}
     if not force and s.get("_done", {}).get("act") == key and current.get("key") == key:
-        return
+        return False
     if s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists():
         do_picture(slug, sid, job)
         p = store.load(slug)
@@ -225,7 +226,7 @@ def do_act(slug: str, sid: str, job=None, force=False) -> None:
     if not info:
         log(job, f"🎭 {sid}: nothing in the picture to cut out, so it gets the simple animation")
         _mark(slug, sid, "act", key, _acting={"key": key, "cut": picture_key(p, s), "info": None, "plan": None})
-        return
+        return False
     lines = scene_html.caption_groups(s["narration"]) or [s["title"] or "…"]
     count = len(info["pieces"])
     by, retry = "helper", False
@@ -244,6 +245,7 @@ def do_act(slug: str, sid: str, job=None, force=False) -> None:
         _mark(slug, sid, "act", key, **extra)
     else:   # saved, but not marked done: the helper is asked again next time
         store.update(slug, lambda p: store.find_scene(p, sid).update(extra))
+    return True
 
 
 def do_render(slug: str, sid: str, job=None, force=False) -> None:
@@ -251,7 +253,8 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
     s = store.find_scene(p, sid)
     d = store.scene_dir(slug, sid)
     if acts(p, s):   # the plan is part of what's rendered, so it comes first
-        do_act(slug, sid, job)
+        if do_act(slug, sid, job):
+            llm.unload()   # room for the renderer on a 16 GB Mac
         p = store.load(slug)
         s = store.find_scene(p, sid)
     key = render_key(p, s)
