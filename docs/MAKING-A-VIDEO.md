@@ -74,9 +74,10 @@ Didn't like the result? **↶ Undo** brings the scene back.
 ### Choose the narrator and the style (top of the page)
 
 - **🎙 The narrator**: pick a saved voice, pick a ready-made narrator, or describe one, e.g. `male, middle-aged, low pitch, british accent`. Click **▶ Hear this voice** to try it.
+- **🗣 Characters**: other voices for people in the story. **+ Add a character**, name them and pick a voice; then a narration line that starts with their name, like `Casey: Look out!`, is spoken in their voice. See [Styles](STYLES.md#-characters-more-than-one-voice).
 - **🎬 Video style**: one click sets the whole feel, e.g. **Stick figures**, **Cartoon**, **Classic documentary**, **Old classic**. Then adjust the captions and change between scenes.
 - **Mixing looks**: each scene card has a **Look:** row. Leave it on "same as the video", or pick a different look for just that scene, then 🎨 Paint it. See [Styles](STYLES.md).
-- **🎞 Motion**: how the pictures move. 📷 *Camera moves* (like a documentary), ✏️ *Simple animation* (like the Golden Lion video: the picture draws itself in ink, then fills with colour; try the **Golden Lion** video style) or 🎞 *AI video* (a video model makes the picture itself move; slow, so use it on one or two scenes via the scene's **Motion:** row). See [Styles](STYLES.md).
+- **🎞 Motion**: how the pictures move. 📷 *Camera moves* (like a documentary), ✏️ *Simple animation* (like the Golden Lion video: the picture draws itself in ink, then fills with colour), 🎭 *Acted-out animation* (the same, and then the characters in the picture move on the narrator's words; try the **Golden Lion** video style) or 🎞 *AI video* (a video model makes the picture itself move; slow, so use it on one or two scenes via the scene's **Motion:** row). See [Styles](STYLES.md).
 - **🎨 The look of the pictures**: the words added to every picture, so the whole video looks like one piece.
 
 **[The Styles guide](STYLES.md)** explains every choice, how to write your own look, and which words the narrator understands. Try a new style on one scene before painting them all.

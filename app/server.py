@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import doctor, jobs, llm, pictures, pipeline, scene_html, store, voice
+from . import cast, doctor, jobs, llm, pictures, pipeline, scene_html, store, voice
 from .config import STATIC, save_settings, settings
 
 app = FastAPI(title="StoryReel")
@@ -95,15 +95,20 @@ def create_project(body: NewProject):
     return {"slug": store.create(body.title.strip(), body.idea.strip(), body.audience, body.minutes, body.language)}
 
 
+def _sample(slug: str, name: str) -> str | None:
+    f = store.project_dir(slug) / name
+    return f"/files/{slug}/{name}?v={int(f.stat().st_mtime)}" if f.exists() else None
+
+
 @app.get("/api/projects/{slug}")
 def get_project(slug: str):
     p = _project(slug)
     root = store.project_dir(slug)
     final = root / "final.mp4"
     music = next(iter(sorted(root.glob("music.*"))), None)
-    sample = root / "voice-try.wav"
     return {"slug": slug, **p, "tone": p.get("tone", store.DEFAULT_TONE), "video": scene_html.video_settings(p),
-            "voice_try": f"/files/{slug}/voice-try.wav?v={int(sample.stat().st_mtime)}" if sample.exists() else None, "status": pipeline.status(slug, p),
+            "cast": [{**c, "voice_try": _sample(slug, pipeline.try_file(c["name"]))} for c in cast.members(p)],
+            "voice_try": _sample(slug, "voice-try.wav"), "status": pipeline.status(slug, p),
             "final": f"/files/{slug}/final.mp4?v={int(final.stat().st_mtime)}" if final.exists() else None,
             "music": music.name if music else None}
 
@@ -122,6 +127,8 @@ def put_project(slug: str, body: dict):
             p["video"] = scene_html.video_settings({"video": {**p.get("video", {}), **body["video"]}})
         if "voice" in body:
             p["voice"] = {**p["voice"], **{k: body["voice"][k] for k in store.DEFAULT_VOICE if k in body["voice"]}}
+        if "cast" in body:
+            p["cast"] = cast.clean(body["cast"])
         if "storyline" in body:
             sl = body["storyline"]
             p["storyline"] = {"logline": str(sl.get("logline", "")),

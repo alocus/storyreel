@@ -10,6 +10,7 @@ from pathlib import Path
 
 import requests
 
+from . import acting
 from .config import GSAP, HYPERFRAMES, settings
 
 
@@ -57,6 +58,9 @@ def checks() -> list:
                     "Installed, with its Chrome." if chrome else
                     "Installed, but its Chrome is missing. Run: ./node_modules/.bin/hyperframes browser ensure"))
 
+    ok, msg = acting.ready()
+    out.append(("Subject cut-out (acted-out animation)", ok, msg))
+
     node = shutil.which("node")
     ok, msg = False, "Missing. Run: brew install node"
     if node:
@@ -72,11 +76,11 @@ def main() -> int:
     required_missing = 0
     print("\nStoryReel check\n")
     for name, ok, msg in checks():
-        optional = name.startswith("Draw Things")
+        optional = name.startswith(("Draw Things", "Subject cut-out"))
         mark = "✅" if ok else ("🟡" if optional else "❌")
         if not ok and not optional:
             required_missing += 1
-        print(f"  {mark}  {name:30} {msg}")
+        print(f"  {mark}  {name:38} {msg}")
     print()
     if required_missing:
         print(f"  {required_missing} thing(s) to fix. See docs/TROUBLESHOOTING.md\n")

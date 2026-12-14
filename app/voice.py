@@ -5,6 +5,7 @@ from the script, the scene is flagged so you can re-record it (a new seed) or re
 """
 import difflib
 import re
+import subprocess
 import wave
 from pathlib import Path
 
@@ -33,6 +34,51 @@ def voice_settings(p: dict) -> dict:
     v = p.get("voice", {})
     return {"profile_id": v.get("profile_id", ""), "describe": v.get("describe", ""),
             "seed": int(v.get("seed", 3)), "speed": float(v.get("speed", 1.0)), "language": p.get("language", "en")}
+
+
+def character_settings(p: dict, who: str) -> dict:
+    """The voice settings of one speaker: the narrator (who == "") or a character in the project's cast.
+    A character speaks at the narrator's speed, in the project's language."""
+    base = voice_settings(p)
+    if not who:
+        return base
+    c = next((c for c in p.get("cast") or [] if c["name"] == who), None)
+    if c is None:
+        return base
+    return {**base, "profile_id": c.get("profile_id", ""), "describe": c.get("describe", ""), "seed": int(c.get("seed", 11))}
+
+
+def join(takes: list, out: Path, gap: float) -> list:
+    """Join recordings into one, with gap seconds of quiet between them. All takes are made the first one's
+    format (VoiceStudio gives 24 kHz mono, but don't count on it). Returns each take's (start, seconds)."""
+    with wave.open(str(takes[0])) as w:
+        params = w.getparams()
+    times, frames, t = [], [], 0.0
+    silence = b"\x00" * params.sampwidth * params.nchannels * int(gap * params.framerate)
+    for i, take in enumerate(takes):
+        with wave.open(str(take)) as w:
+            same = (w.getnchannels(), w.getsampwidth(), w.getframerate()) == \
+                   (params.nchannels, params.sampwidth, params.framerate)
+        if not same:
+            fixed = take.with_suffix(".fit.wav")
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(take), "-ac", str(params.nchannels),
+                            "-ar", str(params.framerate), "-sample_fmt", "s16", str(fixed)], check=True, capture_output=True)
+            take = fixed
+        with wave.open(str(take)) as w:
+            data = w.readframes(w.getnframes())
+        if i:
+            frames.append(silence)
+            t += gap
+        seconds = len(data) / (params.sampwidth * params.nchannels * params.framerate)
+        times.append((round(t, 3), round(seconds, 3)))
+        frames.append(data)
+        t += seconds
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(params.nchannels)
+        w.setsampwidth(params.sampwidth)
+        w.setframerate(params.framerate)
+        w.writeframes(b"".join(frames))
+    return times
 
 
 def understand(description: str) -> dict:

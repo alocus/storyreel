@@ -62,6 +62,62 @@ SCENE_RULES = """Each scene has:
 """
 
 
+# With characters in the cast, narration comes back as turns, each with a speaker from the cast (an enum, so
+# the model can't make up a name nobody has a voice for), and is stored as "Name: line" text (app/cast.py).
+CAST_RULES = """- narration: the spoken words, as a list of turns, in order. Each turn has a speaker and the words they say,
+  in {language}. speaker is "narrator" or one of these characters:
+{characters}
+  The narrator tells the story and says everything that happens. A character's text is only the words that
+  character says out loud, as dialogue, never what they do: actions, looks and feelings ("tosses the ball",
+  "grins", "fumbles") belong in the narrator's turns. Characters speak in short natural lines, like a
+  conversation; use them where it helps the story (a question, a reaction, an answer), and not every scene
+  needs them. About {words} words in all. No quotation marks, nothing in brackets, never a speaker's name in the words.
+  For example:
+    {{"speaker": "narrator", "text": "Alex tosses the ball, and Casey nearly drops it."}}
+    {{"speaker": "Casey", "text": "Whoa, careful!"}}
+    {{"speaker": "Alex", "text": "Don't worry, we can clean it later."}}
+"""
+
+
+def scene_schema(p: dict) -> dict:
+    """SCENE_SCHEMA, or with characters in the cast, narration as a list of turns."""
+    from . import cast
+    names = cast.names(p)
+    if not names:
+        return SCENE_SCHEMA
+    turn = {"type": "object", "properties": {"speaker": {"type": "string", "enum": ["narrator", *names]},
+                                             "text": {"type": "string"}}, "required": ["speaker", "text"]}
+    return {**SCENE_SCHEMA, "properties": {**SCENE_SCHEMA["properties"], "narration": {"type": "array", "items": turn}}}
+
+
+def scene_rules(p: dict, language: str, words, picture: str) -> str:
+    from . import cast
+    rules = SCENE_RULES.format(language=language, words=words, picture_style=picture)
+    if not cast.names(p):
+        return rules
+    people = "\n".join(f"    - {c['name']}" + (f" ({c['describe']})" if c.get("describe") else "") for c in cast.members(p))
+    lines = rules.splitlines(keepends=True)
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("- narration:"))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("- "))
+    return "".join(lines[:start]) + CAST_RULES.format(language=language, words=words, characters=people) + "".join(lines[end:])
+
+
+def narration_text(p: dict, value) -> str:
+    """The model's narration as stored: plain text, or turns as "Name: line" lines."""
+    from . import cast
+    if isinstance(value, list):
+        names = {n.lower(): n for n in cast.names(p)}
+        turns = [(names.get(str(t.get("speaker", "")).lower(), cast.NARRATOR), str(t.get("text", "")).strip())
+                 for t in value if isinstance(t, dict)]
+        return cast.tagged(turns)
+    return str(value or "").strip()
+
+
+def scene_fields(p: dict, out: dict) -> dict:
+    return {k: narration_text(p, out.get(k)) if k == "narration" else str(out.get(k, "")).strip()
+            for k in SCENE_SCHEMA["required"]}
+
+
 class LLMError(RuntimeError):
     pass
 
@@ -116,8 +172,9 @@ PICTURE_SCHEMA = {"type": "object", "properties": {"picture": {"type": "string"}
 
 def restyle_picture(p: dict, scene: dict, style: str | None = None) -> str:
     """A new picture description for one scene that fits its picture style (the project's, unless given)."""
+    from . import cast
     prompt = f"""A narrated video called "{p['title']}" shows one still picture per scene.
-This scene's narration: {scene['narration']}
+This scene's narration: {cast.spoken(scene['narration'], cast.names(p))}
 Its current picture description: {scene['picture'] or '(none)'}
 
 Write a new picture description for this scene, in English, one or two sentences: who or what is in it,
@@ -167,9 +224,10 @@ The whole outline:
 
 Now write ONLY part {index + 1}, "{beat['title']}": {beat['summary']}
 Write {count} scenes for this part. They continue straight on from part {index} and lead into part {index + 2}.
-{SCENE_RULES.format(language=language_name(p['language']), words=words, picture_style=picture_style(p))}"""
-    out = chat_json(prompt, SCENES_SCHEMA)
-    return [{k: str(s.get(k, "")).strip() for k in SCENE_SCHEMA["required"]} for s in out["scenes"]]
+{scene_rules(p, language_name(p['language']), words, picture_style(p))}"""
+    schema = {**SCENES_SCHEMA, "properties": {"scenes": {**SCENES_SCHEMA["properties"]["scenes"], "items": scene_schema(p)}}}
+    out = chat_json(prompt, schema)
+    return [scene_fields(p, s) for s in out["scenes"]]
 
 
 def edit_storyline(p: dict, instruction: str) -> dict:
@@ -186,7 +244,12 @@ Keep everything the request does not ask to change. Answer with the whole update
 
 
 def edit_scene(p: dict, scene: dict, before: str, after: str, instruction: str) -> dict:
-    current = json.dumps({k: scene.get(k, "") for k in SCENE_SCHEMA["required"]}, ensure_ascii=False, indent=1)
+    from . import cast
+    current = {k: scene.get(k, "") for k in SCENE_SCHEMA["required"]}
+    if cast.names(p):   # shown to the model the way it answers: turns
+        current["narration"] = [{"speaker": who or "narrator", "text": text}
+                                for who, text in cast.lines(scene.get("narration", ""), cast.names(p))]
+    current = json.dumps(current, ensure_ascii=False, indent=1)
     prompt = f"""This is one scene of a narrated video called "{p['title']}". Tone of the writing: {tone(p)}.
 The narration just before it: {before or '(this is the first scene)'}
 The narration just after it: {after or '(this is the last scene)'}
@@ -198,9 +261,9 @@ Change it like this: {instruction}
 
 Keep everything the request does not ask to change. The narration must still flow from the scene before
 and into the scene after.
-{SCENE_RULES.format(language=language_name(p['language']), words='the same number of', picture_style=picture_style(p, (scene.get('style') or '').strip() or None))}"""
-    out = chat_json(prompt, SCENE_SCHEMA, temperature=0.6)
-    return {k: str(out.get(k, "")).strip() for k in SCENE_SCHEMA["required"]}
+{scene_rules(p, language_name(p['language']), 'the same number of', picture_style(p, (scene.get('style') or '').strip() or None))}"""
+    out = chat_json(prompt, scene_schema(p), temperature=0.6)
+    return scene_fields(p, out)
 
 
 def models() -> list:
@@ -208,3 +271,14 @@ def models() -> list:
     r = requests.get(s["ollama_url"].rstrip("/") + "/api/tags", timeout=5)
     r.raise_for_status()
     return [m["name"] for m in r.json().get("models", [])]
+
+
+def plan_acting(scene: dict, lines: list, pieces: list, speakers: list | None = None) -> list:
+    """Who in the picture moves, how and on which word, for the acted-out animation (app/acting.py).
+    lines are the narration's caption lines (speakers, if given, who says each: "" for the narrator);
+    pieces the subjects cut out of the picture. Returns the checked moves; raises LLMError if Ollama can't
+    be reached."""
+    from . import acting
+    out = chat_json(acting.prompt(lines, scene.get("picture", ""), pieces, speakers), acting.schema(len(pieces)),
+                    temperature=0.5)
+    return acting.check(out.get("moves"), lines, len(pieces))

@@ -44,7 +44,8 @@ When a job fails, its message appears in red in the right-hand panel. Find that 
 | **Can't reach VoiceStudio** | Open the **VoiceStudio** app and wait until it's ready. |
 | **VoiceStudio couldn't record this line** | Open VoiceStudio and check that its voice model has finished downloading. Then try again. |
 | **voice may be misread** | Click 🔁 **New take**. If it happens again, reword the line: spell out numbers ("twenty-five" instead of "25") and unusual names the way they sound. |
-| The voice changes between scenes | Pick a saved voice in the **Narrator voice** menu instead of a description; saved voices are the most consistent. |
+| The voice changes between scenes | Pick a saved voice in the **Narrator voice** menu instead of a description; saved voices are the most consistent. The same goes for each character. |
+| A character's line is read by the narrator, name and all | The name before the colon must match a character in **🗣 Characters** (any upper or lower case). Add them, or fix the spelling, then 🎙 Record the scene again. |
 | Recording is very slow | The first recording loads the model (up to a minute); later ones are faster. |
 
 ## The illustrator (Draw Things)

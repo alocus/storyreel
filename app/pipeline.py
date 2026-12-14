@@ -3,6 +3,8 @@
   voice    narration text  → scenes/<id>/voice.wav      (VoiceStudio), then a listen-back check
   picture  picture prompt  → scenes/<id>/picture.png    (Draw Things), unless you uploaded your own
   animate  picture → scenes/<id>/clip.mp4              (Draw Things, a video model; only scenes whose motion is AI video)
+  act      picture → scenes/<id>/pieces/, then a plan of who moves on which word  (the Mac's subject cut-out, then
+           Ollama; only scenes whose motion is the acted-out animation. See app/acting.py)
   render   voice + picture (or clip) → scenes/<id>/scene.mp4  (HyperFrames)
   final    every scene.mp4 → final.mp4                  (ffmpeg: join, add music, even out the volume)
 
@@ -14,7 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import llm, pictures, scene_html, store, voice
+from . import acting, cast, llm, pictures, scene_html, store, voice
 from .config import GSAP, HYPERFRAMES, WIDTH, HEIGHT, settings
 
 LAYOUT_VERSION = 2
@@ -29,8 +31,20 @@ def log(job, msg):
 
 # ---------- fingerprints: what each step depends on ----------
 
+def speakers(p: dict, s: dict) -> list:
+    """The scene's turns, [(who, text)], or [] if only the narrator speaks (then it's recorded in one take,
+    as before the cast existed)."""
+    turns = cast.lines(s["narration"], cast.names(p))
+    return turns if any(who != cast.NARRATOR for who, _ in turns) else []
+
+
 def voice_key(p: dict, s: dict) -> str:
-    return store.fingerprint("voice", s["narration"].strip(), voice.voice_settings(p), s.get("voice_seed"))
+    # the voices of the speakers who talk in this scene, only when a character does: a scene with only the
+    # narrator keeps its old key (no re-recording), and changing a character's voice re-records only their scenes
+    turns = speakers(p, s)
+    who = sorted({w for w, _ in turns})
+    extra = [("cast", [(w, voice.character_settings(p, w)) for w in who])] if turns else []
+    return store.fingerprint("voice", s["narration"].strip(), voice.voice_settings(p), s.get("voice_seed"), *extra)
 
 
 def scene_style(p: dict, s: dict) -> str:
@@ -77,14 +91,28 @@ def variant(s: dict) -> int:
     return int(s["id"][1:]) % 4
 
 
+def acts(p: dict, s: dict) -> bool:
+    return scene_motion(p, s) == "acted" and s.get("picture_mode") != "none"
+
+
+def act_key(p: dict, s: dict) -> str:
+    """What the acted-out plan depends on: the narration and the picture (the subjects cut out of it)."""
+    # with characters, also how the lines split by speaker: adding a character re-splits them, and an old plan's
+    # line numbers would point at the wrong lines (only then, so narrator-only scenes keep their keys)
+    split = [scene_html.spoken_groups(s["narration"], cast.names(p))] if speakers(p, s) else []
+    return store.fingerprint("act", acting.VERSION, s["narration"].strip(), picture_key(p, s), *split)
+
+
 def render_key(p: dict, s: dict) -> str:
     # extras only when used, so scenes with no motion of their own keep their old keys (no re-render for everyone)
     own = [own_motion(s)] if own_motion(s) else []
     clip = [animate_key(p, s)] if animates(p, s) else []
-    drawn = [("animation", ANIMATION_VERSION)] if scene_motion(p, s) == "animated" else []
+    drawn = [("animation", ANIMATION_VERSION)] if scene_motion(p, s) in ("animated", "acted") else []
+    # the plan itself, so a plan the writing helper makes later (after a standard one) re-renders the scene
+    acted = [("acting", acting.VERSION, (s.get("_acting") or {}).get("plan"))] if acts(p, s) else []
     return store.fingerprint("render", LAYOUT_VERSION, voice_key(p, s), picture_key(p, s),
                              s["title"], s["onscreen"], variant(s),
-                             scene_html.video_settings(p), *own, *clip, *drawn)
+                             scene_html.video_settings(p), *own, *clip, *drawn, *acted)
 
 
 def status(slug: str, p: dict) -> list:
@@ -129,10 +157,16 @@ def do_voice(slug: str, sid: str, job=None, force=False) -> None:
     text = s["narration"].strip()
     if not text:
         voice.write_silence(d / "voice.wav", SILENT_SCENE)
-        _mark(slug, sid, "voice", key, _seconds=SILENT_SCENE, _check=None)
+        _mark(slug, sid, "voice", key, _seconds=SILENT_SCENE, _check=None, _lines=None)
         return
     log(job, f"🎙  recording {sid}: {s['title']}")
-    seconds = voice.speak(text, v, d / "voice.wav", seed=s.get("voice_seed"))
+    turns = speakers(p, s)
+    timing = None
+    if turns:
+        seconds, timing = _record_turns(p, s, turns, d, job)
+        text = " ".join(t for _, t in turns)
+    else:
+        seconds = voice.speak(text, v, d / "voice.wav", seed=s.get("voice_seed"))
     check = None
     try:
         heard = voice.listen(d / "voice.wav", v["language"])
@@ -142,7 +176,27 @@ def do_voice(slug: str, sid: str, job=None, force=False) -> None:
             log(job, f"   ⚠ {sid} may be misread ({score}): heard “{heard}”")
     except Exception as e:  # the listen-back check is a helper; a failure never loses the recording
         log(job, f"   (couldn't check {sid}: {e})")
-    _mark(slug, sid, "voice", key, _seconds=round(seconds, 3), _check=check)
+    _mark(slug, sid, "voice", key, _seconds=round(seconds, 3), _check=check, _lines=timing)
+
+
+def _record_turns(p: dict, s: dict, turns: list, d: Path, job=None) -> tuple:
+    """Record each speaker's turn in their own voice and join them, with a short pause between speakers.
+    A 🔁 New take changes every speaker's take. Returns (seconds, [{"who", "text", "start", "seconds"}])."""
+    v = voice.voice_settings(p)
+    bump = int(s["voice_seed"]) - v["seed"] if s.get("voice_seed") is not None else 0
+    takes = []
+    for i, (who, text) in enumerate(turns):
+        sv = voice.character_settings(p, who)
+        log(job, f"   {who or 'narrator'}: “{text[:60]}{'…' if len(text) > 60 else ''}”")
+        take = d / f"turn-{i}.wav"
+        voice.speak(text, sv, take, seed=sv["seed"] + bump)
+        takes.append(take)
+    times = voice.join(takes, d / "voice.wav", cast.GAP)
+    for t in d.glob("turn-*.wav"):
+        t.unlink()
+    timing = [{"who": who, "text": text, "start": start, "seconds": sec}
+              for (who, text), (start, sec) in zip(turns, times)]
+    return voice.duration(d / "voice.wav"), timing
 
 
 def do_picture(slug: str, sid: str, job=None, force=False) -> None:
@@ -189,10 +243,62 @@ def do_animate(slug: str, sid: str, job=None, force=False) -> None:
     _mark(slug, sid, "animate", key)
 
 
+def do_act(slug: str, sid: str, job=None, force=False) -> bool:
+    """For the acted-out animation: cut the subjects out of the picture, then ask the writing helper who moves
+    on which word (only scenes whose motion is the acted-out animation). If the helper can't be reached the
+    scene gets a standard plan now, and the helper is asked again next time.
+    Returns True if it asked the helper (whose model is then still in memory)."""
+    p = store.load(slug)
+    s = store.find_scene(p, sid)
+    if not acts(p, s):
+        return False
+    d = store.scene_dir(slug, sid)
+    key = act_key(p, s)
+    current = s.get("_acting") or {}
+    if not force and s.get("_done", {}).get("act") == key and current.get("key") == key:
+        return False
+    if s.get("_done", {}).get("picture") != picture_key(p, s) or not (d / "picture.png").exists():
+        do_picture(slug, sid, job)
+        p = store.load(slug)
+        s = store.find_scene(p, sid)
+    info = current.get("info") if current.get("cut") == picture_key(p, s) and (d / "pieces").exists() else None
+    if info is None or force:
+        info = acting.cut(d / "picture.png", d / "pieces")
+    if not info:
+        log(job, f"🎭 {sid}: nothing in the picture to cut out, so it gets the simple animation")
+        _mark(slug, sid, "act", key, _acting={"key": key, "cut": picture_key(p, s), "info": None, "plan": None})
+        return False
+    said = scene_html.spoken_groups(s["narration"], cast.names(p))
+    lines = [g for _, g in said] or [s["title"] or "…"]
+    count = len(info["pieces"])
+    by, retry = "helper", False
+    try:
+        plan = llm.plan_acting(s, lines, info["pieces"], [w for w, _ in said] if said else None)
+    except Exception as e:   # the helper is a nice-to-have here: a standard plan still moves the scene
+        plan, by, retry = [], f"standard plan (the writing helper couldn't: {e})", True
+    if not plan:
+        plan = acting.standard(lines, count)
+        by = by if retry else "standard plan (the writing helper's had no usable moves)"
+    names = acting.describe(info["pieces"])
+    log(job, f"🎭 {sid}: {count} to move ({'; '.join(names)}), {len(plan)} moves, "
+             f"planned by {'the writing helper' if by == 'helper' else 'a ' + by}")
+    extra = {"_acting": {"key": key, "cut": picture_key(p, s), "info": info, "plan": plan, "by": by}}
+    if not retry:
+        _mark(slug, sid, "act", key, **extra)
+    else:   # saved, but not marked done: the helper is asked again next time
+        store.update(slug, lambda p: store.find_scene(p, sid).update(extra))
+    return True
+
+
 def do_render(slug: str, sid: str, job=None, force=False) -> None:
     p = store.load(slug)
     s = store.find_scene(p, sid)
     d = store.scene_dir(slug, sid)
+    if acts(p, s):   # the plan is part of what's rendered, so it comes first
+        if do_act(slug, sid, job):
+            llm.unload()   # room for the renderer on a 16 GB Mac
+        p = store.load(slug)
+        s = store.find_scene(p, sid)
     key = render_key(p, s)
     if not force and s.get("_done", {}).get("render") == key and (d / "scene.mp4").exists():
         return
@@ -218,11 +324,18 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
         shutil.copy(d / "clip.mp4", build / "assets" / "clip.mp4")
     elif has_picture:
         shutil.copy(d / "picture.png", build / "assets" / "picture.png")
-    line = (motion == "animated" and has_picture and not has_clip
+    line = (motion in ("animated", "acted") and has_picture and not has_clip
             and pictures.outline(d / "picture.png", build / "assets" / "picture-line.png"))
+    acted = s.get("_acting") or {}
+    play = None
+    if motion == "acted" and has_picture and acted.get("info") and acted.get("plan"):
+        for f in [x["file"] for x in acted["info"]["pieces"]] + ["plate.png"]:
+            shutil.copy(d / "pieces" / f, build / "assets" / f)
+        play = {"info": acted["info"], "plan": acted["plan"]}
     seconds = voice.duration(d / "voice.wav")
     page = scene_html.build(s, variant(s), seconds, has_picture, bool(s["narration"].strip()),
-                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip, line=line)
+                           {**scene_html.video_settings(p), "motion": motion}, clip=has_clip, line=line,
+                           acting=play, turns=_turns_for_page(p, s))
     (build / "index.html").write_text(page, encoding="utf-8")
     (build / "hyperframes.json").write_text(json.dumps({"paths": {"assets": "assets"}}, indent=1))
     (build / "meta.json").write_text(json.dumps({"id": f"{slug}-{sid}", "name": f"{slug}-{sid}"}))
@@ -230,6 +343,15 @@ def do_render(slug: str, sid: str, job=None, force=False) -> None:
     run(["ffmpeg", "-loglevel", "error", "-y", "-ss", str(min(1.5, seconds / 2 + 0.5)), "-i", str(d / "scene.mp4"),
          "-frames:v", "1", "-vf", "scale=480:-1", str(d / "poster.jpg")], job)
     _mark(slug, sid, "render", key)
+
+
+def _turns_for_page(p: dict, s: dict) -> list | None:
+    """The recorded turns, for captions timed to each speaker, with each speaker's number for its colour.
+    None for a scene with only the narrator (or recorded before it had characters)."""
+    rec = s.get("_lines")
+    if not rec or not speakers(p, s):
+        return None
+    return [{**t, "n": cast.number(p, t["who"])} for t in rec]
 
 
 def do_final(slug: str, job=None) -> None:
@@ -339,14 +461,30 @@ TRY_LINE = {"en": "Hi! This is how I'll sound as the narrator of your video.",
             "zh": "你好！我會用這個聲音為你的影片旁白。"}
 
 
-def do_try_voice(slug: str, job=None) -> None:
-    """A short sample of the current narrator settings: projects/<slug>/voice-try.wav."""
+TRY_CHARACTER = {"en": "Hi! I'm {name}. This is how I'll sound in your video.",
+                 "zh": "你好！我是{name}。這是我在影片裡的聲音。"}
+
+
+def do_try_voice(slug: str, job=None, who: str = "") -> None:
+    """A short sample of one speaker's voice (the narrator, or the character named who):
+    projects/<slug>/voice-try.wav. It says the first thing that speaker says in the script, if anything."""
     p = store.load(slug)
-    v = voice.voice_settings(p)
-    text = (p["scenes"][0]["narration"].split(".")[0] + ".") if p["scenes"] and p["scenes"][0]["narration"].strip() \
-        else TRY_LINE.get(v["language"], TRY_LINE["en"])
-    log(job, f"🎙  trying the voice: “{text}”")
-    voice.speak(text, v, store.project_dir(slug) / "voice-try.wav")
+    who = who if who in cast.names(p) else cast.NARRATOR
+    v = voice.character_settings(p, who)
+    said = [t for s in p["scenes"] for w, t in cast.lines(s["narration"], cast.names(p)) if w == who]
+    if said:
+        text = said[0].split(".")[0].strip() + ("." if "." in said[0] else "")
+    elif who:
+        text = TRY_CHARACTER.get(v["language"], TRY_CHARACTER["en"]).format(name=who)
+    else:
+        text = TRY_LINE.get(v["language"], TRY_LINE["en"])
+    log(job, f"🎙  trying {who or 'the narrator'}'s voice: “{text}”")
+    voice.speak(text, v, store.project_dir(slug) / try_file(who))
+
+
+def try_file(who: str) -> str:
+    """Where a speaker's voice sample is kept: one file each, so each plays next to its own voice."""
+    return "voice-try.wav" if not who else f"voice-try-{store.fingerprint(who)[:10]}.wav"
 
 
 def do_restyle_pictures(slug: str, job=None) -> None:
@@ -379,6 +517,9 @@ def do_make_all(slug: str, job=None) -> None:
         do_picture(slug, s["id"], job)
     for s in store.load(slug)["scenes"]:
         do_animate(slug, s["id"], job)   # only scenes that move by AI video; does nothing for the rest
+    for s in store.load(slug)["scenes"]:
+        do_act(slug, s["id"], job)       # only scenes with the acted-out animation: the writing helper plans them
+    llm.unload()
     for s in store.load(slug)["scenes"]:
         do_render(slug, s["id"], job)
     do_final(slug, job)
