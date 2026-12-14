@@ -72,3 +72,17 @@ def test_scene_ids_are_never_reused(projects):
         p["scenes"].append(store.new_scene(p, {}))
     store.update(slug, fn)
     assert [s["id"] for s in store.load(slug)["scenes"]] == ["s001", "s003"]
+
+
+def test_a_scene_can_have_its_own_look(projects):
+    slug = make(projects)
+    p = store.load(slug)
+    a, b = p["scenes"]
+    before = (pipeline.picture_key(p, a), pipeline.render_key(p, a), pipeline.picture_key(p, b))
+    a["style"] = ""                                  # "same as the video": nothing changes, nothing is redone
+    assert pipeline.picture_key(p, a) == before[0] and pipeline.render_key(p, a) == before[1]
+    a["style"] = "flat gold drawing on cream paper"
+    assert pipeline.scene_style(p, a) == "flat gold drawing on cream paper"
+    assert pipeline.picture_key(p, a) != before[0] and pipeline.picture_key(p, b) == before[2]
+    p["style"] = "pencil sketch"                     # the video's look changes the other scene, not this one
+    assert pipeline.scene_style(p, a) == "flat gold drawing on cream paper" and pipeline.scene_style(p, b) == "pencil sketch"

@@ -50,7 +50,11 @@ Three choices, as three boxes under the video style. Pick one for the whole vide
 
 All three work with every look, narrator, caption and between-scenes choice.
 
-**Can I mix?** Yes, scene by scene, for motion: set the video to one choice and give any scene its own on its card's **Motion:** row (say, simple animation everywhere and AI video on the opening scene). The picture look, captions and change between scenes are for the whole video.
+**Can I mix?** Yes, scene by scene, for the picture look and the motion. On a scene's card:
+- **Look:** pick a look for this scene only, e.g. Golden storybook for the story and Nature documentary for a scene of real facts. "same as the video" follows the look above. After changing it, click 🎨 **Paint** (and, for a very different look, ✍️ change the scene with words like "describe the picture for this look").
+- **Motion:** e.g. simple animation everywhere and AI video on the opening scene.
+
+Captions and the change between scenes are for the whole video, so the scenes still feel like one piece.
 
 - **AI video needs a video model.** Download one in Draw Things, then choose it in **⚙ Settings → Video model**. Until then the AI video box is greyed out. On a 16 GB Mac, use **SkyReels v2 I2V 1.3B 540p**: "I2V" means it animates a picture. (Wan 2.2 5B can't start from your picture in Draw Things.)
 - **AI video needs a picture from the illustrator.** A scene with your own picture or a title card gets the simple animation instead.

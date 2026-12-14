@@ -102,8 +102,8 @@ def language_name(code: str) -> str:
     return LANGUAGES.get(code, code)
 
 
-def picture_style(p: dict) -> str:
-    style = (p.get("style") or "").strip()
+def picture_style(p: dict, style: str | None = None) -> str:
+    style = (p.get("style") or "").strip() if style is None else style.strip()
     if not style:
         return ""
     return (f"Every picture will be drawn in this style: {style}. Describe only what can be shown well in that style "
@@ -114,15 +114,15 @@ def picture_style(p: dict) -> str:
 PICTURE_SCHEMA = {"type": "object", "properties": {"picture": {"type": "string"}}, "required": ["picture"]}
 
 
-def restyle_picture(p: dict, scene: dict) -> str:
-    """A new picture description for one scene that fits the project's current picture style."""
+def restyle_picture(p: dict, scene: dict, style: str | None = None) -> str:
+    """A new picture description for one scene that fits its picture style (the project's, unless given)."""
     prompt = f"""A narrated video called "{p['title']}" shows one still picture per scene.
 This scene's narration: {scene['narration']}
 Its current picture description: {scene['picture'] or '(none)'}
 
 Write a new picture description for this scene, in English, one or two sentences: who or what is in it,
 where, and the camera angle. Never ask for words, letters or signs in the image.
-{picture_style(p)}"""
+{picture_style(p, style)}"""
     return chat_json(prompt, PICTURE_SCHEMA, temperature=0.6)["picture"].strip()
 
 
@@ -198,7 +198,7 @@ Change it like this: {instruction}
 
 Keep everything the request does not ask to change. The narration must still flow from the scene before
 and into the scene after.
-{SCENE_RULES.format(language=language_name(p['language']), words='the same number of', picture_style=picture_style(p))}"""
+{SCENE_RULES.format(language=language_name(p['language']), words='the same number of', picture_style=picture_style(p, (scene.get('style') or '').strip() or None))}"""
     out = chat_json(prompt, SCENE_SCHEMA, temperature=0.6)
     return {k: str(out.get(k, "")).strip() for k in SCENE_SCHEMA["required"]}
 

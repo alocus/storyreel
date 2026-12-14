@@ -33,12 +33,17 @@ def voice_key(p: dict, s: dict) -> str:
     return store.fingerprint("voice", s["narration"].strip(), voice.voice_settings(p), s.get("voice_seed"))
 
 
+def scene_style(p: dict, s: dict) -> str:
+    """The picture look for this scene: its own (the Look row on its card) or, if it has none, the video's."""
+    return (s.get("style") or "").strip() or p["style"].strip()
+
+
 def picture_key(p: dict, s: dict) -> str:
     if s.get("picture_mode") == "upload":
         return store.fingerprint("upload", s.get("upload_id"))
     if s.get("picture_mode") == "none":
         return store.fingerprint("none")
-    return store.fingerprint("ai", s["picture"].strip(), p["style"].strip(), s.get("picture_seed", 1))
+    return store.fingerprint("ai", s["picture"].strip(), scene_style(p, s), s.get("picture_seed", 1))
 
 
 def own_motion(s: dict) -> str:
@@ -156,7 +161,7 @@ def do_picture(slug: str, sid: str, job=None, force=False) -> None:
     log(job, f"🎨 painting {sid}: {s['title']}")
     llm.unload()
     voice.release()
-    pictures.draw(s["picture"], p["style"], s.get("picture_seed", 1), d / "picture.png")
+    pictures.draw(s["picture"], scene_style(p, s), s.get("picture_seed", 1), d / "picture.png")
     _mark(slug, sid, "picture", key)
 
 
@@ -179,7 +184,7 @@ def do_animate(slug: str, sid: str, job=None, force=False) -> None:
     log(job, f"🎞 animating {sid}: {s['title']} (this takes minutes)")
     llm.unload()
     voice.release()
-    pictures.animate(d / "picture.png", pictures.motion_prompt(s["picture"].strip() or s["title"], p["style"]),
+    pictures.animate(d / "picture.png", pictures.motion_prompt(s["picture"].strip() or s["title"], scene_style(p, s)),
                      s.get("picture_seed", 1), d / "clip.mp4")
     _mark(slug, sid, "animate", key)
 
@@ -351,7 +356,7 @@ def do_restyle_pictures(slug: str, job=None) -> None:
         if s.get("picture_mode", "ai") != "ai":
             continue
         log(job, f"✍️  rewriting the picture for {s['id']}: {s['title']}")
-        new = llm.restyle_picture(p, s)
+        new = llm.restyle_picture(p, s, scene_style(p, s))
 
         def fn(p, sid=s["id"], new=new):
             sc = store.find_scene(p, sid)

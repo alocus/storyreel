@@ -48,3 +48,12 @@ def test_same_job_twice_is_not_queued_twice(projects, monkeypatch):
     again = client.post(f"/api/projects/{slug}/jobs", json={"kind": "storyline"}).json()
     assert again["id"] == first["id"] and again["already"] is True
     release.set()
+
+
+def test_scene_look_is_saved(projects):
+    slug = client.post("/api/projects", json={"title": "Mix", "idea": "cats", "minutes": 2}).json()["slug"]
+    a = client.post(f"/api/projects/{slug}/scenes", json={}).json()["id"]
+    p = client.put(f"/api/projects/{slug}", json={"scenes": [{"id": a, "style": "  flat gold drawing  "}]}).json()
+    assert p["scenes"][0]["style"] == "flat gold drawing"
+    p = client.put(f"/api/projects/{slug}", json={"scenes": [{"id": a, "style": ""}]}).json()
+    assert p["scenes"][0]["style"] == ""

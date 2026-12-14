@@ -173,7 +173,7 @@ async function save(part) {
   const body = {};
   if (part === "project") Object.assign(body, { title: P.title, idea: P.idea, audience: P.audience, minutes: P.minutes, language: P.language, tone: P.tone });
   if (part === "storyline") body.storyline = P.storyline;
-  if (part === "scenes") body.scenes = P.scenes.map((s) => ({ id: s.id, title: s.title, narration: s.narration, picture: s.picture, onscreen: s.onscreen, picture_mode: s.picture_mode, motion: s.motion || "" }));
+  if (part === "scenes") body.scenes = P.scenes.map((s) => ({ id: s.id, title: s.title, narration: s.narration, picture: s.picture, onscreen: s.onscreen, picture_mode: s.picture_mode, motion: s.motion || "", style: s.style || "" }));
   if (part === "look") Object.assign(body, { style: P.style, voice: P.voice, music_volume: P.music_volume, video: P.video });
   const fresh = await api("PUT", `/api/projects/${P.slug}`, body);
   P.status = fresh.status;
@@ -349,6 +349,19 @@ function sceneMotionRow(s) {
   </div>`;
 }
 
+// A scene's own picture look, so one video can mix looks (e.g. Golden storybook for the story, a photo for the facts).
+function sceneLookRow(s) {
+  if (s.picture_mode !== "ai") return "";
+  const own = (s.style || "").trim();
+  const preset = LOOKS.find(([, words]) => words === own);
+  const videoLook = LOOKS.find(([, words]) => words === (P.style || "").trim());
+  const opts = `<option value="" ${own ? "" : "selected"}>same as the video${videoLook ? ` (${esc(videoLook[0])})` : ""}</option>` +
+    LOOKS.map(([name, words]) => `<option value="${esc(words)}" ${own === words ? "selected" : ""}>${esc(name)}</option>`).join("") +
+    (own && !preset ? `<option value="${esc(own)}" selected>my own: ${esc(own.slice(0, 40))}…</option>` : "");
+  return `<div class="modes">Look: <select data-look="${s.id}">${opts}</select>
+    ${own ? `<span class="mut small">only this scene; 🎨 Paint to see it</span>` : ""}</div>`;
+}
+
 function chips(st) {
   const c = (label, state) => `<span class="chip ${state === "ok" ? "ok" : state === "todo" ? "todo" : ""}">${label} ${state === "ok" ? "✓" : state === "todo" ? "to do" : "—"}</span>`;
   let check = "";
@@ -450,6 +463,7 @@ async function renderScenes() {
             <label><input type="radio" name="pm-${s.id}" data-pm="none" data-sid="${s.id}" ${s.picture_mode === "none" ? "checked" : ""}> no picture (title card)</label>
             <input type="file" accept="image/png,image/jpeg" data-upload="${s.id}" style="display:none">
           </div>
+          ${sceneLookRow(s)}
           ${sceneMotionRow(s)}
           <label>🔤 On-screen heading (optional, short)<input data-sid="${s.id}" data-k="onscreen" value="${esc(s.onscreen)}"></label>
           <div class="bar">
@@ -517,6 +531,12 @@ $("#tab-scenes").addEventListener("change", async (e) => {
   if (t.dataset.move) {
     P.video = { ...P.video, motion: t.dataset.move === "camera" ? lastCamera : t.dataset.move };
     await save("look");
+    renderScenes();
+    return;
+  }
+  if (t.dataset.look !== undefined) {
+    P.scenes.find((x) => x.id === t.dataset.look).style = t.value;
+    await save("scenes");
     renderScenes();
     return;
   }
